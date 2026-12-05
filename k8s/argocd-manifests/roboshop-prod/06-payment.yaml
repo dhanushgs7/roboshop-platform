@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment
+  namespace: roboshop-prod
+  labels:
+    project: roboshop
+    tier: backend
+    component: payment
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      project: roboshop
+      tier: backend
+      component: payment
+  template:
+    metadata:
+      labels:
+        project: roboshop
+        tier: backend
+        component: payment
+    spec:
+      containers:
+      - name: payment
+        image: joindevops/payment:1.0
+        ports:
+        - containerPort: 8080
+        env:
+        - name: USER
+          value: "user:8080"
+        - name: CART
+          value: "cart:8080"
+        - name: RABBITMQ
+          value: "rabbitmq:5672"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment
+  namespace: roboshop-prod
+  labels:
+    project: roboshop
+    tier: backend
+    component: payment
+spec:
+  selector:
+    project: roboshop
+    tier: backend
+    component: payment
+  ports:
+    - protocol: TCP
+      port: 8080
+      targetPort: 8080

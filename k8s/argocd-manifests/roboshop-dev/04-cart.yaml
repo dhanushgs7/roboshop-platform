@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cart
+  namespace: roboshop-dev
+  labels:
+    project: roboshop
+    tier: backend
+    component: cart
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      project: roboshop
+      tier: backend
+      component: cart
+  template:
+    metadata:
+      labels:
+        project: roboshop
+        tier: backend
+        component: cart
+    spec:
+      containers:
+      - name: cart
+        image: joindevops/cart:1.0
+        ports:
+        - containerPort: 8080
+        env:
+        - name: REDIS
+          value: "redis:6379"
+        - name: CATALOGUE
+          value: "catalogue:8080"
+        - name: SHIPPING
+          value: "shipping:8080"
+        - name: PAYMENT
+          value: "payment:8080"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cart
+  namespace: roboshop-dev
+  labels:
+    project: roboshop
+    tier: backend
+    component: cart
+spec:
+  selector:
+    project: roboshop
+    tier: backend
+    component: cart
+  ports:
+    - protocol: TCP
+      port: 8080
+      targetPort: 8080

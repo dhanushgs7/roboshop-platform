@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dispatch
+  namespace: roboshop-sit
+  labels:
+    project: roboshop
+    tier: worker
+    component: dispatch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      project: roboshop
+      tier: worker
+      component: dispatch
+  template:
+    metadata:
+      labels:
+        project: roboshop
+        tier: worker
+        component: dispatch
+    spec:
+      containers:
+      - name: dispatch
+        image: joindevops/dispatch:1.0
+        env:
+        - name: RABBITMQ
+          value: "rabbitmq:5672"

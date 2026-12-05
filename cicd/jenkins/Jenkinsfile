@@ -1,0 +1,62 @@
+pipeline {
+    agent any
+
+    environment {
+        REGISTRY = "roboshop-registry.${DOMAIN_NAME}"
+        IMAGE_CATALOGUE = "joindevops/catalogue"
+        IMAGE_USER = "joindevops/user"
+        IMAGE_CART = "joindevops/cart"
+        IMAGE_SHIPPING = "joindevops/shipping"
+        IMAGE_PAYMENT = "joindevops/payment"
+        IMAGE_FRONTEND = "joindevops/frontend"
+        IMAGE_DISPATCH = "joindevops/dispatch"
+        CLUSTER_NAME = "${PROJECT}-${ENVIRONMENT}"
+        REGION = "us-east-1"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build') {
+            steps {
+                script {
+                    def services = ["catalogue", "user", "cart", "shipping", "payment", "frontend", "dispatch"]
+                    parallel services.collect { service ->
+                        {
+                            sh "docker build -t ${env.IMAGE_${service.toUpperCase()}}:latest ./docker/${service}/"
+                            sh "docker tag ${env.IMAGE_${service.toUpperCase()}}:latest ${env.REGISTRY}/${service}:${env.BUILD_NUMBER}"
+                            sh "docker push ${env.REGISTRY}/${service}:${env.BUILD_NUMBER}"
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Scan') {
+            steps {
+                script {
+                    sh "sonar-scanner"
+                }
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                script {
+                    sh "kubectl apply -f k8s/argocd-manifests/${ENVIRONMENT}/"
+                    sh "kubectl rollout status deployment/frontend -n roboshop-${ENVIRONMENT} --timeout=300s"
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            cleanWs()
+        }
+    }
+}
