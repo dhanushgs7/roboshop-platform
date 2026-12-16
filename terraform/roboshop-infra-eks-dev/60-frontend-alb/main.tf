@@ -49,7 +49,7 @@ resource "aws_route53_record" "www" {
 
 resource "aws_lb_target_group" "frontend" {
   name                 = "${local.common_name}-frontend"
-  port                 = 80
+  port                 = 8080
   protocol             = "HTTP"
   vpc_id               = local.vpc_id
   deregistration_delay = 30
@@ -59,8 +59,8 @@ resource "aws_lb_target_group" "frontend" {
     healthy_threshold   = 2
     interval            = 10
     matcher             = "200-299"
-    path                = "/"
-    port                = 80
+    path                = "/health"
+    port                = "traffic-port"
     protocol            = "HTTP"
     timeout             = 5
     unhealthy_threshold = 2

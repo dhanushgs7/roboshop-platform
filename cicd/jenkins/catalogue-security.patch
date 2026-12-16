@@ -54,3 +54,15 @@
  // Mock mongodb so tests run without a real database
  const mockFindResult = {
      toArray: jest.fn().mockResolvedValue([
+@@ -98,11 +91,6 @@
+         process.env.CATALOGUE_SERVER_PORT = '8081';
+         jest.resetModules();
+ 
+-        jest.mock('@instana/collector', () => {
+-            const mock = jest.fn();
+-            mock.currentSpan = jest.fn(() => ({ annotate: jest.fn() }));
+-            return mock;
+-        });
+         jest.mock('mongodb', () => ({
+             MongoClient: { connect: jest.fn().mockRejectedValue(new Error('refused')) },
+             ObjectId: jest.fn()

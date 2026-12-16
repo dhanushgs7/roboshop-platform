@@ -15,8 +15,8 @@ resource "aws_security_group" "main" {
   # Separate ingress rules remain managed by the 20-sg-rules stack.
   egress {
     description = "Private VPC traffic (ALB only forwards HTTP to frontend)"
-    from_port   = local.alb ? 80 : 0
-    to_port     = local.alb ? 80 : 0
+    from_port   = local.alb ? 8080 : 0
+    to_port     = local.alb ? 8080 : 0
     protocol    = local.alb ? "tcp" : "-1"
     cidr_blocks = [var.vpc_cidr]
   }

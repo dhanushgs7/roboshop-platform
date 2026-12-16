@@ -22,7 +22,7 @@ The base follows the trainer's published service environment-variable contracts 
 
 The VPC module creates public/private/database subnets and a NAT gateway; database subnets are isolated and automatic public IP assignment is disabled; EKS nodes and the SSM bastion are private. The cluster API is private. EKS has VPC CNI, CoreDNS, kube-proxy, metrics and EBS CSI configuration; EBS uses dedicated IRSA. The ECR repositories are immutable and scan on push. A private Jenkins host is optional; the source build may also run on a trusted local agent.
 
-The optional domain path is Route 53 → HTTPS ALB → TargetGroupBinding → frontend pods. The ALB controller must be installed with its dedicated IAM role before creating the binding. Local port-forward is the default demonstration. RDS is a separate optional learning variant, not wired to the default Shipping pod; its schema, application database user and connectivity require separate integration.
+The optional domain path is Route 53 → HTTPS ALB → TargetGroupBinding → frontend pods on unprivileged port 8080 (Service port 80, HTTPS listener 443). The ALB controller must be installed with its dedicated IAM role before creating the binding. Local port-forward is the default demonstration. RDS is a separate optional learning variant, not wired to the default Shipping pod; its schema, application database user and connectivity require separate integration.
 
 ## Delivery and rollback
 
