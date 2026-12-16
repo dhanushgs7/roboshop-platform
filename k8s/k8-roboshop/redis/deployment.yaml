@@ -80,6 +80,9 @@ spec:
       - name: data
         persistentVolumeClaim:
           claimName: redis-data
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
   strategy:
     type: Recreate
 ---

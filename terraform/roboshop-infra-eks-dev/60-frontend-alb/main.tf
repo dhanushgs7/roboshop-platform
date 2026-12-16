@@ -5,6 +5,7 @@ resource "aws_lb" "public_alb" {
   security_groups    = [local.public_alb_sg_id]
   subnets            = local.public_subnet_ids
 
+  drop_invalid_header_fields = true
   enable_deletion_protection = false # usually true, but while practicing make it false
 
   tags = merge(

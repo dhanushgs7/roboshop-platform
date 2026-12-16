@@ -14,7 +14,7 @@ pipeline {
         choice(name: 'MODE', choices: ['build', 'import'], description: 'build: real source tests/build; import: scan/mirror an upstream image, no source tests.')
         string(name: 'SOURCE_REPO', defaultValue: 'https://github.com/daws-90s/catalogue.git', description: 'Trusted service Git source')
         string(name: 'SOURCE_COMMIT', defaultValue: '8e37de951f14714d88bbd90ecec775f254106eb6', description: 'Exact source commit, not a branch')
-        string(name: 'UPSTREAM_IMAGE', defaultValue: 'joindevops/catalogue:4.0.0', description: 'Import mode only; prefer a verified digest')
+        string(name: 'UPSTREAM_DIGEST', defaultValue: '', description: 'Optional immutable digest of the selected service’s configured upstream image; mandatory to publish an import')
         string(name: 'AWS_REGION', defaultValue: 'us-east-1', description: 'Region of the ECR registry')
         string(name: 'ECR_PREFIX', defaultValue: 'roboshop', description: 'Terraform project/ECR repository prefix')
         booleanParam(name: 'PUBLISH_IMAGE', defaultValue: false, description: 'Explicitly opt in to an ECR push (storage can incur cost)')
@@ -69,6 +69,7 @@ pipeline {
                     if [ "$MODE" = build ]; then
                       docker build --pull -f cicd/jenkins/catalogue.Dockerfile -t "$CI_IMAGE" source
                     else
+                      UPSTREAM_IMAGE="$(python3 scripts/resolve-import-image.py --service "$SERVICE" --digest "$UPSTREAM_DIGEST" --publish "$PUBLISH_IMAGE")"
                       docker pull "$UPSTREAM_IMAGE"
                       docker image inspect "$UPSTREAM_IMAGE" --format '{{json .RepoDigests}}' > release/upstream-digests.json
                       docker tag "$UPSTREAM_IMAGE" "$CI_IMAGE"

@@ -8,6 +8,7 @@ data:
   USER_HOST: user
   USER_PORT: '8080'
   AMQP_HOST: rabbitmq
+  PAYMENT_GATEWAY: http://frontend/health
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -82,6 +83,9 @@ spec:
               name: rabbitmq-credentials
               key: password
       automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
 ---
 apiVersion: v1
 kind: Service

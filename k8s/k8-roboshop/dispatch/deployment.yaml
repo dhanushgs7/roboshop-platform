@@ -47,3 +47,6 @@ spec:
             cpu: 500m
             memory: 512Mi
       automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault

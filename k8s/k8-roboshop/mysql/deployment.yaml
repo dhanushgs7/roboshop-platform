@@ -94,6 +94,9 @@ spec:
       - name: data
         persistentVolumeClaim:
           claimName: mysql-data
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
   strategy:
     type: Recreate
 ---

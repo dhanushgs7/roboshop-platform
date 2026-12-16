@@ -79,6 +79,9 @@ spec:
               name: mysql-credentials
               key: password
       automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
 ---
 apiVersion: v1
 kind: Service
