@@ -44,8 +44,8 @@ pipeline {
                     if (params.PUBLISH_GITOPS_BRANCH && !params.PUBLISH_IMAGE) {
                         error('Publishing a GitOps release requires PUBLISH_IMAGE.')
                     }
-                    if (params.MODE == 'build' && !['catalogue', 'dispatch'].contains(params.SERVICE)) {
-                        error('Source build is implemented for Catalogue and Dispatch only. Use import for other upstream services.')
+                    if (params.MODE == 'build' && !['catalogue', 'dispatch', 'shipping'].contains(params.SERVICE)) {
+                        error('Source build is implemented for Catalogue, Dispatch and Shipping only. Use import for other upstream services.')
                     }
                 }
             }
@@ -90,6 +90,10 @@ pipeline {
                     set -eu
                     if [ "$MODE" = build ] && [ "$SERVICE" = dispatch ]; then
                       docker build --pull -t "$CI_IMAGE" services/dispatch
+                    elif [ "$MODE" = build ] && [ "$SERVICE" = shipping ]; then
+                      bash scripts/build-shipping.sh "$CI_IMAGE"
+                      printf '%s\n' 55292e2199f2fb00a165b1f7d3045fe7f8922038 > release/source-commit.txt
+                      cp services/shipping/credentials.patch release/shipping-credentials.patch
                     elif [ "$MODE" = build ]; then
                       docker build --pull -f cicd/jenkins/catalogue.Dockerfile -t "$CI_IMAGE" source
                     else

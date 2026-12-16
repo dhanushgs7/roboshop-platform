@@ -12,6 +12,8 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(mod.resolve("catalogue","sha256:"+"a"*64,True),"joindevops/catalogue@sha256:"+"a"*64)
     def test_reject_local_dispatch(self):
         with self.assertRaises(ValueError):mod.resolve("dispatch")
+    def test_reject_local_shipping(self):
+        with self.assertRaises(ValueError):mod.resolve("shipping")
     def test_reject_arbitrary_service(self):
         with self.assertRaises(ValueError):mod.resolve("../../password")
 if __name__=="__main__":unittest.main()

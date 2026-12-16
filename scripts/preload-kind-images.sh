@@ -15,6 +15,10 @@ while IFS= read -r img; do
     if ! docker build -t "$img" services/dispatch; then failed+=("$img"); continue; fi
     docker image inspect "$img" --format '{{.Id}}'
     if ! kind load docker-image "$img" --name "$cluster"; then failed+=("$img"); fi
+  elif [[ "$img" == roboshop-local/shipping:1.0.0 ]]; then
+    if ! bash scripts/build-shipping.sh "$img"; then failed+=("$img"); continue; fi
+    docker image inspect "$img" --format '{{.Id}}'
+    if ! kind load docker-image "$img" --name "$cluster"; then failed+=("$img"); fi
   else
     # Pull directly using the node's CRI; avoids importing incomplete multi-platform
     # image indexes from Docker's containerd image store.

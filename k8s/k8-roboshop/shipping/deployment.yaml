@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
       - name: shipping
-        image: joindevops/shipping:4.0.0@sha256:b6cc25497be2b7ac23fbe28d0b253b7fba09e35f0f7fa4a7256f204ccb82dc9a
+        image: roboshop-local/shipping:1.0.0
         ports:
         - name: http
           containerPort: 8080
@@ -59,6 +59,8 @@ spec:
             name: shipping
         securityContext:
           allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          runAsUser: 10001
         imagePullPolicy: IfNotPresent
         resources:
           requests:
