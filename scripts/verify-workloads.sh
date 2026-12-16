@@ -18,4 +18,4 @@ done
 curl -fsS --max-time 10 http://127.0.0.1:18080/health >/dev/null
 curl -fsS --max-time 10 http://127.0.0.1:18080/api/catalogue/products |
   python3 -c 'import json,sys; p=json.load(sys.stdin); assert isinstance(p,list) and p, "Expected seeded products"; print("Catalogue products:",len(p))'
-echo 'Frontend and catalogue HTTP smoke checks passed. Checkout and RabbitMQ/dispatch processing still need a manual functional test.'
+echo 'Frontend and catalogue HTTP smoke checks passed. Use scripts/checkout-smoke.sh on a disposable kind cluster to verify checkout and dispatch.'

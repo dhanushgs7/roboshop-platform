@@ -36,7 +36,7 @@ spec:
     spec:
       containers:
       - name: mysql
-        image: joindevops/mysql:4.0.0
+        image: joindevops/mysql:4.0.0@sha256:be73b62fc7221320194c22a123fdcc174619ab68fc11b3b36610b21fa7f8503e
         args:
         - --mysql-native-password=ON
         env:
@@ -94,6 +94,9 @@ spec:
       - name: data
         persistentVolumeClaim:
           claimName: mysql-data
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
   strategy:
     type: Recreate
 ---

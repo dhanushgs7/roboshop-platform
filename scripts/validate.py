@@ -29,6 +29,14 @@ def validate_workloads(resources, environment=None):
     assert not by_kind("Secret"), "Do not commit credential Secret objects"
     assert any(p["metadata"]["name"] == "default-deny-ingress" for p in by_kind("NetworkPolicy"))
     assert services["frontend"]["spec"].get("type", "ClusterIP") == "ClusterIP"
+    frontend = deployments["frontend"]["spec"]["template"]["spec"]["containers"][0]
+    assert services["frontend"]["spec"]["ports"][0]["port"] == 80
+    assert services["frontend"]["spec"]["ports"][0]["targetPort"] == 8080
+    assert frontend["ports"][0]["containerPort"] == 8080
+    assert frontend["startupProbe"]["tcpSocket"]["port"] == 8080
+    assert all(frontend[name]["httpGet"]["port"] == 8080 for name in ("readinessProbe","livenessProbe"))
+    policy=next(p for p in by_kind("NetworkPolicy") if p["metadata"]["name"]=="allow-frontend")
+    assert policy["spec"]["ingress"][0]["ports"][0]["port"] == 8080
     for name, deployment in deployments.items():
         spec = deployment["spec"]
         pod = spec["template"]["spec"]

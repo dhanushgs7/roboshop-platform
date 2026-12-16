@@ -1,0 +1,5 @@
+# Local networking modules
+
+These modules implement the same RoboShop trainer two-AZ VPC and security-group resource topology with stricter defaults. The prior upstream modules ([VPC](https://github.com/daws-90s/terraform-aws-vpc), [SG](https://github.com/daws-90s/terraform-aws-sg)) unconditionally assigned public IPs and permitted unrestricted outbound traffic. The local implementations preserve the module names and underlying resource addresses, disable automatic public IP assignment, isolate database subnets, and restrict any-internet egress to TCP 443 for infrastructure groups that require software/AWS endpoints. Public ALB egress is only TCP 80 to the VPC; the optional public ingress remains deliberate.
+
+Review a fresh plan and any existing state before applying. The database NAT route is deliberately removed; modified tags/egress and subnet settings should be reviewed. Existing ingress rules are still maintained by the separate security-rule stack. No migration or AWS deployment is run by CI. Do not use these lab security groups as proof of production least privilege without validating actual traffic.

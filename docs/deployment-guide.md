@@ -13,7 +13,7 @@ Terraform CLI runs init with the backend disabled and validate for each stack. K
 
 ## 1. Local Kubernetes (recommended)
 
-Follow the root README. Verify the current context is local. Each environment uses one namespace; create secrets before deploying the overlay. Four namespaces are templates, not a requirement to launch them all. Ensure storage class and sufficient memory. Images/credential compatibility and seed data must pass the tests described in [security](security.md).
+Follow the root README. Verify the current context is local. Each environment uses one namespace; create secrets before deploying the overlay. Four namespaces are templates, not a requirement to launch them all. Ensure storage class and sufficient memory. Public base image digests were captured from actual Docker pulls. The kind preload script builds and loads the repository-owned Dispatch image and the modernized upstream Java Shipping image before local deployment. Images/credential compatibility and seed data must pass the tests described in [security](security.md).
 
 Delete only the intended test namespace when done (this deletes all namespaced workloads and may delete PVC data):
 
@@ -30,7 +30,7 @@ Install a reviewed release (v3.2.4 installation manifest is pinned here; check r
 
 ```bash
 kubectl create namespace argocd
-kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.2.4/manifests/install.yaml
+kubectl apply --server-side --force-conflicts -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.2.4/manifests/install.yaml
 kubectl -n argocd rollout status deployment/argocd-server --timeout=300s
 bash scripts/create-secrets.sh roboshop-dev
 kubectl apply -f k8s/argocd/project.yaml
@@ -39,7 +39,7 @@ kubectl -n argocd get applications
 kubectl -n argocd port-forward svc/argocd-server 8443:443
 ```
 
-Use the bootstrap admin credential from the cluster privately, change it, and never publish it. Use `https://localhost:8443` (local self-signed certificate). The Applications target this repository's main branch; on a PR/test fork explicitly change targetRevision/repoURL for a non-main demonstration. Do not apply all environments automatically. After creating another environment's credentials, apply its Application and sync manually using the Argo CD UI/CLI. Verify `Synced` and `Healthy`, then run the smoke/checkout tests. Private EKS nodes can pull same-account ECR using the managed node role; local clusters need an externally configured ECR pull secret (short-lived) or public source images.
+Use the bootstrap admin credential from the cluster privately, change it, and never publish it. Use `https://localhost:8443` (local self-signed certificate). The Applications target this repository's main branch; on a PR/test fork explicitly change targetRevision/repoURL for a non-main demonstration. Do not apply all environments automatically. After creating another environment's credentials, apply its Application and sync manually using the Argo CD UI/CLI. Verify `Synced` and `Healthy`, then run the smoke/checkout tests. For an EKS deployment, first use the Dispatch and Shipping source-build pipelines to publish to your own ECR and promote their digests into the Dev overlay; local-only tags cannot be pulled on AWS. Both must first pass the image security gate. Private EKS nodes can pull same-account ECR using the managed node role; local clusters need an externally configured ECR pull secret (short-lived) or public source images.
 
 ## 3. Optional AWS EKS
 

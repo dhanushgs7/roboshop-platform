@@ -8,7 +8,7 @@
 
 ## Project scope
 
-RoboShop demonstrates the platform side of an e-commerce microservice application: modular AWS provisioning, Kubernetes service discovery and storage, source testing and image scanning in Jenkins, immutable images in ECR, and declarative Argo CD deployment. The application images and catalogue source originate upstream; this repository is the infrastructure and delivery configuration, not the original application implementation.
+RoboShop demonstrates the platform side of an e-commerce microservice application: modular AWS provisioning, Kubernetes service discovery and storage, source testing and image scanning in Jenkins, immutable images in ECR, and declarative Argo CD deployment. Most application images and catalogue source originate upstream; the public image references are pinned to registry digests observed in CI, not floating tags. This repository adds a small original Dispatch order consumer, a credential-compatible, modernized build of the upstream Java Shipping service, infrastructure and delivery configuration. It is not the original implementation of the upstream application.
 
 **Status:** learning/development platform. Repository formatting, all ten Terraform validations, four Kubernetes overlay schema validations and the repository secret gate have run successfully (see evidence); live AWS provisioning, a successful Jenkins release, Argo CD synchronization, and an end-to-end checkout must be demonstrated before claiming a verified production deployment. See [evidence](docs/evidence/README.md) and [known limitations](docs/security.md). The local path requires neither AWS credentials nor a domain.
 
@@ -78,14 +78,14 @@ Jenkins does not need Kubernetes write access. Dev automatically reconciles afte
 | Layer | Tools |
 |---|---|
 | AWS | VPC, EC2, EKS, IAM, ECR, S3 state, SSM; optional ALB, ACM, Route 53, RDS |
-| Infrastructure | Terraform, pinned trainer VPC/SG modules, EKS module, remote state locking |
+| Infrastructure | Terraform, locally hardened trainer-style VPC/SG modules, pinned EKS module, remote state locking |
 | Application | Frontend, Catalogue, User, Cart, Shipping, Payment, Dispatch, MongoDB, MySQL, Redis, RabbitMQ |
 | Kubernetes | Deployments, ClusterIP Services, ConfigMaps, externally created Secrets, PVCs, NetworkPolicies, Kustomize |
 | Delivery | GitHub Actions validation, Jenkins, Docker, Trivy, Argo CD |
 
 ## Quick start: no cloud or domain required
 
-Use WSL/Linux, Docker Desktop and an existing local Kubernetes cluster (e.g. kind or Docker Desktop Kubernetes), `kubectl`, Python 3 and Bash. Ensure a default dynamic StorageClass, sufficient memory and an enforcing CNI if you want to test NetworkPolicies.
+Use WSL/Linux, Docker Engine (or Docker Desktop), **kind**, `kubectl`, Python 3 and Bash. Reserve sufficient memory/CPU for 11 workloads. The default kind CNI does not enforce NetworkPolicies; use an appropriate CNI to test policy enforcement.
 
 ```bash
 git clone https://github.com/dhanushgs7/roboshop-platform.git
@@ -95,28 +95,32 @@ source .venv/bin/activate
 pip install -r requirements-dev.txt
 bash scripts/validate.sh
 
-kubectl config current-context  # confirm LOCAL cluster
+kind create cluster --name roboshop-local
+kubectl config current-context  # should be kind-roboshop-local
 kubectl get storageclass
+bash scripts/preload-kind-images.sh roboshop-local
 bash scripts/create-secrets.sh roboshop-dev
 kubectl apply -k k8s/argocd-manifests/roboshop-dev
 bash scripts/verify-workloads.sh roboshop-dev
 kubectl -n roboshop-dev port-forward svc/frontend 8080:80
 ```
 
-Open **http://localhost:8080**. The credential script prompts for credentials; confirm the shipping/dispatch image credential contracts and inspect the [compatibility limitations](docs/security.md) before expecting a complete purchase flow. Imported images are learning images, not proven secure images. A passing manifest check is not a passing application test.
+Open **http://localhost:8080**. The credential script prompts for credentials; confirm the Shipping/Payment image credential contracts and inspect the [compatibility limitations](docs/security.md) before expecting a complete purchase flow. Imported images are learning images, not proven secure images. A passing manifest check is not a passing application test.
 
 Do not run the direct local apply and Argo CD as competing deployment owners. To demonstrate GitOps instead, follow the [deployment guide](docs/deployment-guide.md).
 
 ## Repository layout
 
 ```text
-.github/workflows/                Terraform, Kubernetes and security checks
-cicd/jenkins/                     Jenkins pipeline and catalogue build Dockerfile
+.github/workflows/                Terraform, Kubernetes, runtime, Jenkins and security checks
+cicd/jenkins/                     Jenkins pipeline, build Dockerfile and smoke controller
 k8s/k8-roboshop/                  Shared 11-workload Kustomize base
 k8s/argocd-manifests/             Dev, SIT, UAT, Prod overlays
 k8s/argocd/                       AppProject and four Argo CD Applications
 k8s/eks-storageclass.yaml          Optional EKS encrypted gp3 storage class
 terraform/roboshop-infra-eks-dev/  Independently initialized AWS stacks
+services/dispatch/                Original order worker, Dockerfile and tests
+services/shipping/                Upstream Java build and modernization patch
 scripts/                          Validation, state bootstrap, secrets, promotion and checks
 docs/                             Architecture, deployment, security, troubleshooting and evidence
 ```
@@ -130,11 +134,12 @@ The stacks are independent root modules linked by SSM parameters. Apply in depen
 - [GitHub Actions](https://github.com/dhanushgs7/roboshop-platform/actions): actual run status, not assumed success.
 - `bash scripts/validate.sh`: offline contracts and promotion tests; render/validate when CLI tools are available.
 - `bash scripts/verify-workloads.sh roboshop-dev`: rollout status and frontend/catalogue HTTP smoke test on a running deployment.
+- [Disposable kind/Argo CD runtime check](https://github.com/dhanushgs7/roboshop-platform/actions/workflows/runtime-ci.yaml) and [actual Jenkins smoke check](https://github.com/dhanushgs7/roboshop-platform/actions/workflows/jenkins-smoke.yaml): no AWS resources are provisioned.
 - [Jenkins setup and release procedure](cicd/jenkins/README.md).
 - [Evidence checklist](docs/evidence/README.md): capture genuine output; no screenshots are included unless collected during a real run.
 
 ## Credits and contribution
 
-The infrastructure layout and application manifests are adapted from the [DAWS-90s RoboShop training repositories](https://github.com/daws-90s/k8-roboshop), with pinned [VPC](https://github.com/daws-90s/terraform-aws-vpc) and [security group](https://github.com/daws-90s/terraform-aws-sg) modules and the [Catalogue service](https://github.com/daws-90s/catalogue). RoboShop derives from [Instana Robot Shop](https://github.com/instana/robot-shop). The AWS Load Balancer Controller policy is from its [v2.13.4 release](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v2.13.4/docs/install/iam_policy.json).
+The infrastructure layout and application manifests are adapted from the [DAWS-90s RoboShop training repositories](https://github.com/daws-90s/k8-roboshop), with the topology of the pinned trainer [VPC](https://github.com/daws-90s/terraform-aws-vpc) and [security group](https://github.com/daws-90s/terraform-aws-sg) modules and the [Catalogue service](https://github.com/daws-90s/catalogue). RoboShop derives from [Instana Robot Shop](https://github.com/instana/robot-shop). The AWS Load Balancer Controller policy is from its [v2.13.4 release](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v2.13.4/docs/install/iam_policy.json).
 
 This portfolio repository focuses on orchestration, infrastructure, delivery and documentation; it does not claim original authorship of third-party services or trainer modules. Refer to upstream licensing and terms for reuse. Review the commit history for the exact platform changes.

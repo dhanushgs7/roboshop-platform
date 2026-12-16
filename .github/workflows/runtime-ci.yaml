@@ -1,0 +1,93 @@
+name: Disposable Kubernetes runtime
+on:
+  pull_request:
+    paths: ['k8s/**', 'services/**', 'scripts/**', '.github/workflows/runtime-ci.yaml']
+  push:
+    branches: [main]
+    paths: ['k8s/**', 'services/**', 'scripts/**', '.github/workflows/runtime-ci.yaml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gitops-smoke:
+    # Execute only this repository's own branches; never supply credentials or AWS access.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements-dev.txt
+      - uses: helm/kind-action@a1b0e391336a6ee6713a0583f8c6240d70863de3 # v1.12.0
+        with:
+          cluster_name: roboshop-ci
+          wait: 120s
+      - name: Create disposable credentials
+        run: |
+          set -eu
+          kubectl config current-context | grep -Fx kind-roboshop-ci
+          kubectl create namespace roboshop-dev
+          db_pass="$(openssl rand -hex 24)"
+          db_root="$(openssl rand -hex 24)"
+          mq_pass="$(openssl rand -hex 24)"
+          for secret in "$db_pass" "$db_root" "$mq_pass"; do echo "::add-mask::$secret"; done
+          kubectl -n roboshop-dev create secret generic mysql-credentials --from-literal=username=shipping --from-literal=password="$db_pass" --from-literal=rootPassword="$db_root"
+          kubectl -n roboshop-dev create secret generic rabbitmq-credentials --from-literal=username=roboshop --from-literal=password="$mq_pass"
+      - name: Verify and preload exact base images
+        run: bash scripts/preload-kind-images.sh roboshop-ci
+      - name: Bootstrap Argo CD at the reviewed Git revision
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          kubectl create namespace argocd
+          kubectl apply --server-side --force-conflicts -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.2.4/manifests/install.yaml
+          kubectl wait --for=condition=Established crd/applications.argoproj.io crd/appprojects.argoproj.io --timeout=180s
+          kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=300s
+          kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=300s
+          kubectl apply -f k8s/argocd/project.yaml
+          # Create a disposable Application following this PR's immutable commit, not the live main branch.
+          python - <<'PY' | kubectl apply -f -
+          import os,yaml
+          from pathlib import Path
+          app=yaml.safe_load(Path('k8s/argocd/roboshop-dev.yaml').read_text())
+          app['spec']['source']['targetRevision']=os.environ['REVISION']
+          print(yaml.safe_dump(app,sort_keys=False))
+          PY
+          kubectl -n argocd wait --for=jsonpath='{.status.sync.status}'=Synced application/roboshop-dev --timeout=300s
+          kubectl -n roboshop-dev wait --for=condition=Available deployment --all --timeout=180s
+          kubectl -n argocd wait --for=jsonpath='{.status.health.status}'=Healthy application/roboshop-dev --timeout=300s
+      - name: Verify successful workloads, PVCs, demo checkout and dispatch
+        run: |
+          bash scripts/verify-workloads.sh roboshop-dev
+          bash scripts/checkout-smoke.sh roboshop-dev
+      - name: Demonstrate Argo CD self-healing
+        run: |
+          kubectl -n roboshop-dev scale deployment/catalogue --replicas=0
+          kubectl -n roboshop-dev wait --for=jsonpath='{.spec.replicas}'=1 deployment/catalogue --timeout=180s
+          kubectl -n roboshop-dev rollout status deployment/catalogue --timeout=180s
+          kubectl -n argocd wait --for=jsonpath='{.status.sync.status}'=Synced application/roboshop-dev --timeout=180s
+          kubectl -n argocd wait --for=jsonpath='{.status.health.status}'=Healthy application/roboshop-dev --timeout=180s
+      - name: Capture safe diagnostic evidence
+        if: always()
+        run: |
+          mkdir -p runtime-evidence
+          kubectl -n roboshop-dev get deployment,pod,pvc,svc -o wide | tee runtime-evidence/workloads.txt || true
+          kubectl -n roboshop-dev get events --sort-by=.lastTimestamp | tee runtime-evidence/events.txt || true
+          kubectl -n argocd get application roboshop-dev -o jsonpath='{.status.sync.status} {.status.health.status} {.status.sync.revision}' | tee runtime-evidence/argocd.txt || true
+          echo
+          # Only error-class lines from the two suspected workloads, with both
+          # disposable Secret values and base64 forms redacted before output.
+          python3 scripts/runtime-diagnostics.py | tee runtime-evidence/service-errors.txt || true
+          # Do not dump Secret objects or unrestricted application logs.
+          kubectl -n roboshop-dev get pods -o json | python -c 'import sys,json; d=json.load(sys.stdin); print(json.dumps([{"name":p["metadata"]["name"],"containers":[{"name":c["name"],"state":c.get("state",{}),"restarts":c["restartCount"]} for c in p.get("status",{}).get("containerStatuses",[])]} for p in d["items"]],indent=2))' | tee runtime-evidence/container-states.json || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: disposable-runtime-evidence
+          path: runtime-evidence/
+          if-no-files-found: warn

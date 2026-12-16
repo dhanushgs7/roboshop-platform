@@ -3,28 +3,39 @@ kind: ConfigMap
 metadata:
   name: nginx
 data:
-  nginx.conf: "user nginx;\nworker_processes auto;\nerror_log /var/log/nginx/error.log\
-    \ notice;\npid /run/nginx.pid;\n\ninclude /usr/share/nginx/modules/*.conf;\n\n\
-    events {\n    worker_connections 1024;\n}\n\nhttp {\n    log_format  main  '$remote_addr\
-    \ - $remote_user [$time_local] \"$request\" '\n                      '$status\
-    \ $body_bytes_sent \"$http_referer\" '\n                      '\"$http_user_agent\"\
-    \ \"$http_x_forwarded_for\"';\n\n    access_log  /var/log/nginx/access.log  main;\n\
-    \n    sendfile            on;\n    tcp_nopush          on;\n    keepalive_timeout\
-    \   65;\n    types_hash_max_size 4096;\n\n    include             /etc/nginx/mime.types;\n\
-    \    default_type        application/octet-stream;\n\n    include /etc/nginx/conf.d/*.conf;\n\
-    \n    server {\n        listen       80;\n        listen       [::]:80;\n    \
-    \    server_name  _;\n        root         /usr/share/nginx/html;\n\n        include\
-    \ /etc/nginx/default.d/*.conf;\n\n        error_page 404 /404.html;\n        location\
-    \ = /404.html {\n        }\n\n        error_page 500 502 503 504 /50x.html;\n\
-    \        location = /50x.html {\n        }\n\n        location /images/ {\n  \
-    \        expires 5s;\n          root   /usr/share/nginx/html;\n          try_files\
-    \ $uri /images/placeholder.jpg;\n        }\n        location /api/catalogue/ {\
-    \ proxy_pass http://catalogue:8080/; }\n        location /api/user/ { proxy_pass\
-    \ http://user:8080/; }\n        location /api/cart/ { proxy_pass http://cart:8080/;\
-    \ }\n        location /api/shipping/ { proxy_pass http://shipping:8080/; }\n \
-    \       location /api/payment/ { proxy_pass http://payment:8080/; }\n\n      \
-    \  location /health {\n          stub_status on;\n          access_log off;\n\
-    \        }\n\n    }\n}\n"
+  nginx.conf: |
+    worker_processes auto;
+    error_log /dev/stderr warn;
+    pid /tmp/nginx.pid;
+    events { worker_connections 1024; }
+    http {
+      include /etc/nginx/mime.types;
+      default_type application/octet-stream;
+      access_log /dev/stdout;
+      sendfile on;
+      # Explicit writable temporary paths; avoid image-specific default includes.
+      client_body_temp_path /tmp/client_body;
+      proxy_temp_path /tmp/proxy;
+      fastcgi_temp_path /tmp/fastcgi;
+      uwsgi_temp_path /tmp/uwsgi;
+      scgi_temp_path /tmp/scgi;
+      server {
+        listen 8080;
+        server_name _;
+        root /usr/share/nginx/html;
+        index index.html;
+        location = /health { return 200 "ok"; }
+        location /images/ {
+          expires 5s;
+          try_files $uri /images/placeholder.jpg;
+        }
+        location /api/catalogue/ { proxy_pass http://catalogue:8080/; }
+        location /api/user/ { proxy_pass http://user:8080/; }
+        location /api/cart/ { proxy_pass http://cart:8080/; }
+        location /api/shipping/ { proxy_pass http://shipping:8080/; }
+        location /api/payment/ { proxy_pass http://payment:8080/; }
+      }
+    }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -50,7 +61,9 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: joindevops/frontend:4.0.0
+        image: joindevops/frontend:4.0.0@sha256:dea8135231e76732de5789ad0a46dfde0bd79bd8e4be15b13b2101aef6ce7e3a
+        command: ["nginx"]
+        args: ["-g", "daemon off;", "-c", "/etc/nginx/nginx.conf"]
         volumeMounts:
         - name: nginx-config
           mountPath: /etc/nginx/nginx.conf
@@ -68,24 +81,24 @@ spec:
             memory: 512Mi
         ports:
         - name: http
-          containerPort: 80
+          containerPort: 8080
         startupProbe:
           tcpSocket:
-            port: 80
+            port: 8080
           periodSeconds: 10
           timeoutSeconds: 3
           failureThreshold: 30
         readinessProbe:
           httpGet:
             path: /health
-            port: 80
+            port: 8080
           periodSeconds: 10
           timeoutSeconds: 3
           failureThreshold: 3
         livenessProbe:
           httpGet:
             path: /health
-            port: 80
+            port: 8080
           periodSeconds: 10
           timeoutSeconds: 3
           failureThreshold: 3
@@ -97,6 +110,9 @@ spec:
           - key: nginx.conf
             path: nginx.conf
       automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
 ---
 apiVersion: v1
 kind: Service
@@ -115,4 +131,4 @@ spec:
   ports:
   - protocol: TCP
     port: 80
-    targetPort: 80
+    targetPort: 8080

@@ -31,7 +31,7 @@ spec:
     spec:
       containers:
       - name: cart
-        image: joindevops/cart:4.0.0
+        image: joindevops/cart:4.0.0@sha256:21ff5797ca674a481c12c017764f60affeff7f958925b8e551ce8e45a3822758
         envFrom:
         - configMapRef:
             name: cart
@@ -69,6 +69,9 @@ spec:
           timeoutSeconds: 3
           failureThreshold: 3
       automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
 ---
 apiVersion: v1
 kind: Service

@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
       - name: shipping
-        image: joindevops/shipping:4.0.0
+        image: roboshop-local/shipping:1.0.0
         ports:
         - name: http
           containerPort: 8080
@@ -59,6 +59,8 @@ spec:
             name: shipping
         securityContext:
           allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          runAsUser: 10001
         imagePullPolicy: IfNotPresent
         resources:
           requests:
@@ -79,6 +81,9 @@ spec:
               name: mysql-credentials
               key: password
       automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
 ---
 apiVersion: v1
 kind: Service

@@ -14,7 +14,7 @@ pipeline {
         choice(name: 'MODE', choices: ['build', 'import'], description: 'build: real source tests/build; import: scan/mirror an upstream image, no source tests.')
         string(name: 'SOURCE_REPO', defaultValue: 'https://github.com/daws-90s/catalogue.git', description: 'Trusted service Git source')
         string(name: 'SOURCE_COMMIT', defaultValue: '8e37de951f14714d88bbd90ecec775f254106eb6', description: 'Exact source commit, not a branch')
-        string(name: 'UPSTREAM_IMAGE', defaultValue: 'joindevops/catalogue:4.0.0', description: 'Import mode only; prefer a verified digest')
+        string(name: 'UPSTREAM_DIGEST', defaultValue: '', description: 'Optional immutable digest of the selected service’s configured upstream image; mandatory to publish an import')
         string(name: 'AWS_REGION', defaultValue: 'us-east-1', description: 'Region of the ECR registry')
         string(name: 'ECR_PREFIX', defaultValue: 'roboshop', description: 'Terraform project/ECR repository prefix')
         booleanParam(name: 'PUBLISH_IMAGE', defaultValue: false, description: 'Explicitly opt in to an ECR push (storage can incur cost)')
@@ -23,6 +23,17 @@ pipeline {
     environment {
         DOCKER_CONFIG = "${WORKSPACE}/.docker-auth"
         CI_IMAGE = "roboshop-ci:${BUILD_NUMBER}"
+        // Jenkins may not export parameters on the first ever Pipeline run.
+        // Declarative params supplies the defaults; pass them to shell steps explicitly.
+        SERVICE = "${params.SERVICE}"
+        MODE = "${params.MODE}"
+        SOURCE_REPO = "${params.SOURCE_REPO}"
+        SOURCE_COMMIT = "${params.SOURCE_COMMIT}"
+        UPSTREAM_DIGEST = "${params.UPSTREAM_DIGEST}"
+        AWS_REGION = "${params.AWS_REGION}"
+        ECR_PREFIX = "${params.ECR_PREFIX}"
+        PUBLISH_IMAGE = "${params.PUBLISH_IMAGE}"
+        PUBLISH_GITOPS_BRANCH = "${params.PUBLISH_GITOPS_BRANCH}"
     }
     stages {
         stage('Checkout platform') {
@@ -33,14 +44,14 @@ pipeline {
                     if (params.PUBLISH_GITOPS_BRANCH && !params.PUBLISH_IMAGE) {
                         error('Publishing a GitOps release requires PUBLISH_IMAGE.')
                     }
-                    if (params.MODE == 'build' && params.SERVICE != 'catalogue') {
-                        error('Catalogue is the verified source build. Add and validate a service-specific test/build before enabling another service.')
+                    if (params.MODE == 'build' && !['catalogue', 'dispatch', 'shipping'].contains(params.SERVICE)) {
+                        error('Source build is implemented for Catalogue, Dispatch and Shipping only. Use import for other upstream services.')
                     }
                 }
             }
         }
-        stage('Checkout and test source') {
-            when { expression { params.MODE == 'build' } }
+        stage('Checkout and test Catalogue source') {
+            when { expression { params.MODE == 'build' && params.SERVICE == 'catalogue' } }
             steps {
                 sh '''
                     set -eu
@@ -51,10 +62,17 @@ pipeline {
                     git -C source fetch --depth 1 origin "$SOURCE_COMMIT"
                     git -C source checkout --detach FETCH_HEAD
                     test "$(git -C source rev-parse HEAD)" = "$SOURCE_COMMIT"
+                    # Keep the upstream tests; remove only legacy APM instrumentation,
+                    # upgrade the MongoDB driver and archive the exact applied patch.
+                    git -C source apply --check "$WORKSPACE/cicd/jenkins/catalogue-security.patch"
+                    git -C source apply "$WORKSPACE/cicd/jenkins/catalogue-security.patch"
+                    python3 scripts/harden-catalogue.py source/package.json
+                    git -C source diff -- package.json > release/catalogue-package.patch
+                    cp cicd/jenkins/catalogue-security.patch release/catalogue-security.patch
                     # Upstream currently has package.json but no committed package-lock.json.
                     # npm install is therefore intentional; preserve its resolved lock as evidence.
                     docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-                      -v "$WORKSPACE/source:/app" -w /app node:20.20.2-alpine3.23 \
+                      -v "$WORKSPACE/source:/app" -w /app node:24-alpine3.23 \
                       sh -ec 'npm install --no-audit --no-fund && npm test'
                     cp source/package-lock.json release/package-lock.json
                     cp source/junit.xml release/junit.xml
@@ -62,13 +80,26 @@ pipeline {
                 '''
             }
         }
+        stage('Test Dispatch source') {
+            when { expression { params.MODE == 'build' && params.SERVICE == 'dispatch' } }
+            steps {
+                sh 'python3 -m unittest discover -s services/dispatch -p "test_*.py" -v'
+            }
+        }
         stage('Build or import image') {
             steps {
                 sh '''
                     set -eu
-                    if [ "$MODE" = build ]; then
+                    if [ "$MODE" = build ] && [ "$SERVICE" = dispatch ]; then
+                      docker build --pull -t "$CI_IMAGE" services/dispatch
+                    elif [ "$MODE" = build ] && [ "$SERVICE" = shipping ]; then
+                      bash scripts/build-shipping.sh "$CI_IMAGE"
+                      printf '%s\n' 55292e2199f2fb00a165b1f7d3045fe7f8922038 > release/source-commit.txt
+                      cp services/shipping/modernization.patch release/shipping-modernization.patch
+                    elif [ "$MODE" = build ]; then
                       docker build --pull -f cicd/jenkins/catalogue.Dockerfile -t "$CI_IMAGE" source
                     else
+                      UPSTREAM_IMAGE="$(python3 scripts/resolve-import-image.py --service "$SERVICE" --digest "$UPSTREAM_DIGEST" --publish "$PUBLISH_IMAGE")"
                       docker pull "$UPSTREAM_IMAGE"
                       docker image inspect "$UPSTREAM_IMAGE" --format '{{json .RepoDigests}}' > release/upstream-digests.json
                       docker tag "$UPSTREAM_IMAGE" "$CI_IMAGE"
