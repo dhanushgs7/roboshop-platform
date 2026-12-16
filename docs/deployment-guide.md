@@ -30,7 +30,7 @@ Install a reviewed release (v3.2.4 installation manifest is pinned here; check r
 
 ```bash
 kubectl create namespace argocd
-kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.2.4/manifests/install.yaml
+kubectl apply --server-side --force-conflicts -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.2.4/manifests/install.yaml
 kubectl -n argocd rollout status deployment/argocd-server --timeout=300s
 bash scripts/create-secrets.sh roboshop-dev
 kubectl apply -f k8s/argocd/project.yaml

@@ -59,7 +59,7 @@ jobs:
           print(yaml.safe_dump(app,sort_keys=False))
           PY
           kubectl -n argocd wait --for=jsonpath='{.status.sync.status}'=Synced application/roboshop-dev --timeout=300s
-          kubectl -n roboshop-dev wait --for=condition=Available deployment --all --timeout=300s
+          kubectl -n roboshop-dev wait --for=condition=Available deployment --all --timeout=180s
           kubectl -n argocd wait --for=jsonpath='{.status.health.status}'=Healthy application/roboshop-dev --timeout=300s
       - name: Verify successful workloads, PVCs, demo checkout and dispatch
         run: |
@@ -80,6 +80,9 @@ jobs:
           kubectl -n roboshop-dev get events --sort-by=.lastTimestamp | tee runtime-evidence/events.txt || true
           kubectl -n argocd get application roboshop-dev -o jsonpath='{.status.sync.status} {.status.health.status} {.status.sync.revision}' | tee runtime-evidence/argocd.txt || true
           echo
+          # Only error-class lines from the two suspected workloads, with both
+          # disposable Secret values and base64 forms redacted before output.
+          python3 scripts/runtime-diagnostics.py | tee runtime-evidence/service-errors.txt || true
           # Do not dump Secret objects or unrestricted application logs.
           kubectl -n roboshop-dev get pods -o json | python -c 'import sys,json; d=json.load(sys.stdin); print(json.dumps([{"name":p["metadata"]["name"],"containers":[{"name":c["name"],"state":c.get("state",{}),"restarts":c["restartCount"]} for c in p.get("status",{}).get("containerStatuses",[])]} for p in d["items"]],indent=2))' | tee runtime-evidence/container-states.json || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

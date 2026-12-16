@@ -1,0 +1,71 @@
+--- a/server.js
++++ b/server.js
+@@ -1,11 +1,3 @@
+-const instana = require('@instana/collector');
+-// init tracing
+-// MUST be done before loading anything else!
+-instana({
+-    tracing: {
+-        enabled: true
+-    }
+-}); 
+ // some change
+ // some changes, few more changes
+ const { MongoClient, ObjectId } = require('mongodb');
+@@ -40,19 +32,6 @@
+     next();
+ });
+ 
+-app.use((req, res, next) => {
+-    let dcs = [
+-        "asia-northeast2",
+-        "asia-south1",
+-        "europe-west3",
+-        "us-east1",
+-        "us-west1"
+-    ];
+-    let span = instana.currentSpan();
+-    span.annotate('custom.sdk.tags.datacenter', dcs[Math.floor(Math.random() * dcs.length)]);
+-
+-    next();
+-});
+ 
+ app.use(bodyParser.urlencoded({ extended: true }));
+ app.use(bodyParser.json());
+@@ -157,7 +136,7 @@
+ async function mongoConnect() {
+     try {
+         const mongoURL = process.env.MONGO_URL || 'mongodb://mongodb:27017/catalogue';
+-        const client = await MongoClient.connect(mongoURL, { useNewUrlParser: true, useUnifiedTopology: true });
++        const client = await MongoClient.connect(mongoURL);
+         db = client.db('catalogue');
+         collection = db.collection('products');
+         mongoConnected = true;
+--- a/test/app.test.js
++++ b/test/app.test.js
+@@ -1,10 +1,3 @@
+-// Mock @instana/collector before anything else — it instruments at require time
+-jest.mock('@instana/collector', () => {
+-    const mock = jest.fn();
+-    mock.currentSpan = jest.fn(() => ({ annotate: jest.fn() }));
+-    return mock;
+-});
+-
+ // Mock mongodb so tests run without a real database
+ const mockFindResult = {
+     toArray: jest.fn().mockResolvedValue([
+--- a/package.json
++++ b/package.json
+@@ -21,11 +21,10 @@
+   "dependencies": {
+     "body-parser": "^1.18.1",
+     "express": "^4.15.4",
+-    "mongodb": "^4.7.0",
++    "mongodb": "7.8.0",
+     "pino": "^5.10.8",
+     "express-pino-logger": "^4.0.0",
+     "pino-pretty": "^2.5.0",
+-    "@instana/collector": "^1.132.2",
+     "redis": "^3.1.1"
+   }
+ }

@@ -62,10 +62,15 @@ pipeline {
                     git -C source fetch --depth 1 origin "$SOURCE_COMMIT"
                     git -C source checkout --detach FETCH_HEAD
                     test "$(git -C source rev-parse HEAD)" = "$SOURCE_COMMIT"
+                    # Keep the upstream tests; remove only legacy APM instrumentation,
+                    # upgrade the MongoDB driver and archive the exact applied patch.
+                    git -C source apply --check "$WORKSPACE/cicd/jenkins/catalogue-security.patch"
+                    git -C source apply "$WORKSPACE/cicd/jenkins/catalogue-security.patch"
+                    cp cicd/jenkins/catalogue-security.patch release/catalogue-security.patch
                     # Upstream currently has package.json but no committed package-lock.json.
                     # npm install is therefore intentional; preserve its resolved lock as evidence.
                     docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
-                      -v "$WORKSPACE/source:/app" -w /app node:20.20.2-alpine3.23 \
+                      -v "$WORKSPACE/source:/app" -w /app node:24-alpine3.23 \
                       sh -ec 'npm install --no-audit --no-fund && npm test'
                     cp source/package-lock.json release/package-lock.json
                     cp source/junit.xml release/junit.xml
