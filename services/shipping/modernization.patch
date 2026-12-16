@@ -817,7 +817,7 @@ diff --git a/shipping/src/test/java/com/instana/robotshop/shipping/CalculatorTes
 new file mode 100644
 --- /dev/null
 +++ b/shipping/src/test/java/com/instana/robotshop/shipping/CalculatorTest.java
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,26 @@
 +package com.instana.robotshop.shipping;
 +
 +import org.junit.jupiter.api.Test;
@@ -832,6 +832,16 @@ new file mode 100644
 +    @Test
 +    void oneDegreeAtEquator() {
 +        assertEquals(111L, new Calculator(0, 0).getDistance(0, 1));
++    }
++
++    @Test
++    void nonzeroStartingLatitude() {
++        assertEquals(0L, new Calculator(35, 12).getDistance(35, 12));
++    }
++
++    @Test
++    void antipodalDistance() {
++        assertEquals(20015L, new Calculator(0, 0).getDistance(0, 180));
 +    }
 +}
 diff --git a/shipping/src/test/java/com/instana/robotshop/shipping/CartHelperTest.java b/shipping/src/test/java/com/instana/robotshop/shipping/CartHelperTest.java
@@ -874,3 +884,74 @@ new file mode 100644
 +        }
 +    }
 +}
+diff --git a/shipping/src/main/java/com/instana/robotshop/shipping/Calculator.java b/shipping/src/main/java/com/instana/robotshop/shipping/Calculator.java
+--- a/shipping/src/main/java/com/instana/robotshop/shipping/Calculator.java
++++ b/shipping/src/main/java/com/instana/robotshop/shipping/Calculator.java
+@@ -5,36 +5,37 @@
+     private double latitude = 0;
+     private double longitude = 0;
+ 
+-    Calculator(double latitdue, double longitude) {
+-        this.latitude = latitude;
+-        this.longitude = longitude;
+-    }
+-
+-    Calculator(City city) {
+-        this.latitude = city.getLatitude();
+-        this.longitude = city.getLongitude();
+-    }
+-
+-    /**
+-     * Calculate the distance between this location and the target location.
+-     * Use decimal lat/long degrees
+-     * Formula is Haversine https://www.movable-type.co.uk/scripts/latlong.html
+-     **/
+-    public long getDistance(double targetLatitude, double targetLongitude) {
+-        double distance = 0.0;
+-        double earthRadius = 6371e3; // meters
+-
+-        // convert to radians
+-        double latitudeR = Math.toRadians(this.latitude);
+-        double targetLatitudeR = Math.toRadians(targetLatitude);
+-        // difference in Radians
+-        double diffLatR = Math.toRadians(targetLatitude - this.latitude);
+-        double diffLongR = Math.toRadians(targetLongitude - this.longitude);
+-
+-        double a = Math.sin(diffLatR / 2.0) * Math.sin(diffLatR / 2.0)
+-            + Math.cos(latitudeR) * Math.cos(targetLatitudeR)
+-            * Math.sin(diffLongR / 2.0) * Math.sin(diffLongR);
+-
++    Calculator(double latitude, double longitude) {
++        this.latitude = latitude;
++        this.longitude = longitude;
++    }
++
++    Calculator(City city) {
++        this.latitude = city.getLatitude();
++        this.longitude = city.getLongitude();
++    }
++
++    /**
++     * Calculate the distance between this location and the target location.
++     * Use decimal lat/long degrees
++     * Formula is Haversine https://www.movable-type.co.uk/scripts/latlong.html
++     **/
++    public long getDistance(double targetLatitude, double targetLongitude) {
++        double earthRadius = 6371e3; // meters
++
++        // convert to radians
++        double latitudeR = Math.toRadians(this.latitude);
++        double targetLatitudeR = Math.toRadians(targetLatitude);
++        // difference in Radians
++        double diffLatR = Math.toRadians(targetLatitude - this.latitude);
++        double diffLongR = Math.toRadians(targetLongitude - this.longitude);
++
++        double a = Math.sin(diffLatR / 2.0) * Math.sin(diffLatR / 2.0)
++            + Math.cos(latitudeR) * Math.cos(targetLatitudeR)
++            * Math.sin(diffLongR / 2.0) * Math.sin(diffLongR / 2.0);
++
++        // Clamp rounding error for coincident or antipodal coordinates.
++        a = Math.max(0.0, Math.min(1.0, a));
+         double c = 2.0 * Math.atan2(Math.sqrt(a), Math.sqrt(1.0 - a));
+ 
+         return (long)Math.rint(earthRadius * c / 1000.0);
