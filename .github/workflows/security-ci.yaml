@@ -21,6 +21,20 @@ jobs:
           scanners: secret
           format: table
           exit-code: '1'
+      - name: Positive control for secret detection (generated temporary test key)
+        run: |
+          set -eu
+          tmp="$(mktemp -d)"
+          report="$(mktemp)"
+          trap 'rm -rf "$tmp" "$report"' EXIT
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$tmp/test-key.pem" 2>/dev/null
+          trivy fs --scanners secret --exit-code 0 --format json --output "$report" "$tmp"
+          python3 - "$report" <<'PYCONTROL'
+          import json,sys
+          count=sum(len(r.get('Secrets') or []) for r in json.load(open(sys.argv[1])).get('Results',[]))
+          assert count > 0, 'Secret scanner failed its synthetic positive control'
+          print('Secret scanner positive control passed; no fixture or finding contents retained.')
+          PYCONTROL
       - name: IaC findings report (learning-environment trade-offs require review)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

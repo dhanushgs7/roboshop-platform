@@ -50,7 +50,7 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: joindevops/frontend:4.0.0
+        image: joindevops/frontend:4.0.0@sha256:dea8135231e76732de5789ad0a46dfde0bd79bd8e4be15b13b2101aef6ce7e3a
         volumeMounts:
         - name: nginx-config
           mountPath: /etc/nginx/nginx.conf

@@ -31,7 +31,7 @@ spec:
     spec:
       containers:
       - name: user
-        image: joindevops/user:4.0.0
+        image: joindevops/user:4.0.0@sha256:7f8aa0c8116e2ef25e83ec16783b2f7d9e4e39d22d45d55711c1df656f5b4dc8
         envFrom:
         - configMapRef:
             name: user

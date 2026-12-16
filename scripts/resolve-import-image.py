@@ -10,7 +10,7 @@ def resolve(service,digest="",publish=False):
     image=dep["spec"]["template"]["spec"]["containers"][0]["image"]
     if image.startswith("roboshop-local/"): raise ValueError("Local service: use build mode, not import")
     if digest and not re.fullmatch(r"sha256:[0-9a-f]{64}",digest): raise ValueError("Expected sha256 digest")
-    if publish and not digest and "@" not in image: raise ValueError("Publishing an import requires a verified immutable digest")
+    if publish and not digest: raise ValueError("Publishing an import requires a verified immutable digest")
     if digest:
         image=image.split("@")[0].rsplit(":",1)[0] if ":" in image.split("@")[0] else image.split("@")[0]
         return image+"@"+digest

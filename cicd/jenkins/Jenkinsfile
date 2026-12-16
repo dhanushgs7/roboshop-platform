@@ -23,6 +23,17 @@ pipeline {
     environment {
         DOCKER_CONFIG = "${WORKSPACE}/.docker-auth"
         CI_IMAGE = "roboshop-ci:${BUILD_NUMBER}"
+        // Jenkins may not export parameters on the first ever Pipeline run.
+        // Declarative params supplies the defaults; pass them to shell steps explicitly.
+        SERVICE = "${params.SERVICE}"
+        MODE = "${params.MODE}"
+        SOURCE_REPO = "${params.SOURCE_REPO}"
+        SOURCE_COMMIT = "${params.SOURCE_COMMIT}"
+        UPSTREAM_DIGEST = "${params.UPSTREAM_DIGEST}"
+        AWS_REGION = "${params.AWS_REGION}"
+        ECR_PREFIX = "${params.ECR_PREFIX}"
+        PUBLISH_IMAGE = "${params.PUBLISH_IMAGE}"
+        PUBLISH_GITOPS_BRANCH = "${params.PUBLISH_GITOPS_BRANCH}"
     }
     stages {
         stage('Checkout platform') {

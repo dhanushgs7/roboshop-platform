@@ -34,7 +34,7 @@ spec:
     spec:
       containers:
       - name: payment
-        image: joindevops/payment:4.0.0
+        image: joindevops/payment:4.0.0@sha256:6a495a9d78208ce2d5cc36895720a04579f46ec10940bc8613a28797ea7e48c0
         ports:
         - name: http
           containerPort: 8080

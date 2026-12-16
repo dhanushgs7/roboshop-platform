@@ -36,7 +36,7 @@ spec:
     spec:
       containers:
       - name: mongodb
-        image: joindevops/mongodb:4.0.0
+        image: joindevops/mongodb:4.0.0@sha256:829fafa84f8518f8a6946686057df3d36e30604d9b962f2fa61993302f3ceb0d
         securityContext:
           allowPrivilegeEscalation: false
         imagePullPolicy: IfNotPresent

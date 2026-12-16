@@ -30,7 +30,7 @@ spec:
     spec:
       containers:
       - name: catalogue
-        image: joindevops/catalogue:4.0.0
+        image: joindevops/catalogue:4.0.0@sha256:434c882c52a0b12330208c2075a0dcae3b9bd425a3abd2527750c4762f79daa7
         envFrom:
         - configMapRef:
             name: catalogue

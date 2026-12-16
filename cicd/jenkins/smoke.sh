@@ -38,6 +38,11 @@ wait_build() {
   done
   curl -fsS "$url/$number/consoleText" | tee "jenkins-evidence/build-$number.txt"
   curl -fsS "$url/$number/api/json?tree=number,result,building,duration" > "jenkins-evidence/build-$number.json"
+  # Archive the actual pipeline artifacts, even when Trivy correctly blocks a build.
+  mkdir -p "jenkins-evidence/build-$number"
+  for artifact in trivy.json package-lock.json junit.xml local-image-id.txt source-commit.txt; do
+    curl -fsS "$url/$number/artifact/release/$artifact" -o "jenkins-evidence/build-$number/$artifact" || true
+  done
   echo "Jenkins build $number: $result"
   [[ "$result" == SUCCESS ]]
 }

@@ -36,7 +36,7 @@ spec:
     spec:
       containers:
       - name: rabbitmq
-        image: rabbitmq:3
+        image: rabbitmq:3@sha256:87178a0ee3e2f52980ba356d38646ed1056705ff2d5ff281f8965456eaa0c1e3
         securityContext:
           allowPrivilegeEscalation: false
         imagePullPolicy: IfNotPresent
