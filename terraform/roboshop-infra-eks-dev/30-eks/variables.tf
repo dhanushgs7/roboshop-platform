@@ -25,3 +25,15 @@ variable "enable_green" {
 variable "green_version" {
     default = "1.35"
 }
+
+variable "aws_region" {
+  description = "AWS region for this stack"
+  type        = string
+  default     = "us-east-1"
+}
+
+variable "enable_alb_controller" {
+  description = "Opt in to IAM for the optional AWS Load Balancer Controller"
+  type        = bool
+  default     = false
+}

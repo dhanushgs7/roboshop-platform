@@ -1,9 +1,8 @@
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
-  version = "~> 21.0"
+  version = "21.0.0"
 
-  #name               = local.common_name
-  name               = "${var.project}"
+  name               = "${var.project}-${var.environment}"
   kubernetes_version = var.eks_version
 
   # Mandatory
@@ -15,13 +14,14 @@ module "eks" {
     kube-proxy             = {}
     vpc-cni                = {
       before_compute = true
-      enable_network_policy = true
+      configuration_values = jsonencode({ enableNetworkPolicy = "true" })
     }
     metrics-server = {}
   }
 
   # Optional
   endpoint_public_access = false
+  enable_irsa            = true
 
   #By default admin access will be granted for who created it
   enable_cluster_creator_admin_permissions = true
@@ -44,13 +44,9 @@ module "eks" {
       kubernetes_version = var.blue_version
       # Starting on 1.30, AL2023 is the default AMI type for EKS managed node groups
       ami_type       = "AL2023_x86_64_STANDARD"
-      instance_types = ["t3.small","t3.medium","m5.xlarge","m4.xlarge"]
+      instance_types = ["t3.medium", "t3.large", "m5.large"]
       capacity_type = "SPOT"
 
-      iam_role_additional_policies = {
-        EBS = "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
-        EFS = "arn:aws:iam::aws:policy/service-role/AmazonEFSCSIDriverPolicy"
-      }
       min_size     = 2
       max_size     = 2
       desired_size = 2
@@ -72,13 +68,9 @@ module "eks" {
       kubernetes_version = var.green_version
       # Starting on 1.30, AL2023 is the default AMI type for EKS managed node groups
       ami_type       = "AL2023_x86_64_STANDARD"
-      instance_types = ["t3.small","t3.medium","m5.xlarge","m4.xlarge"]
+      instance_types = ["t3.medium", "t3.large", "m5.large"]
       capacity_type = "SPOT"
 
-      iam_role_additional_policies = {
-        EBS = "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
-        EFS = "arn:aws:iam::aws:policy/service-role/AmazonEFSCSIDriverPolicy"
-      }
       min_size     = 2
       max_size     = 2
       desired_size = 2

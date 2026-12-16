@@ -1,24 +1,27 @@
 module "db" {
-  source = "terraform-aws-modules/rds/aws"
+  source  = "terraform-aws-modules/rds/aws"
+  version = "6.13.1"
 
   identifier = "${local.common_name}"
 
   engine            = "mysql"
   engine_version    = "8.0"
   instance_class    = "db.t4g.micro"
-  allocated_storage = 5
+  allocated_storage = 20
+  storage_encrypted = true
+  publicly_accessible = false
+  backup_retention_period = 1
 
   db_name  = "cities"
-  username = "root"
+  username = "roboshopadmin"
   port     = "3306"
-  manage_master_user_password = false
-  password_wo = "RoboShop#1"
+  manage_master_user_password = true
 
   vpc_security_group_ids = [local.mysql_sg_id]
 
   tags = {
-    Owner       = "user"
-    Environment = "dev"
+    Project     = var.project
+    Environment = var.environment
   }
 
   # DB subnet group

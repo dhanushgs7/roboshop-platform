@@ -1,62 +1,150 @@
+// Jenkins Pipeline job: set Script Path to cicd/jenkins/Jenkinsfile.
+// Requires a trusted Linux agent labeled docker with Docker, AWS CLI v2, Git,
+// Trivy, Python 3 + requirements-dev.txt, and AWS role for explicit ECR releases.
 pipeline {
-    agent any
-
-    environment {
-        REGISTRY = "roboshop-registry.${DOMAIN_NAME}"
-        IMAGE_CATALOGUE = "joindevops/catalogue"
-        IMAGE_USER = "joindevops/user"
-        IMAGE_CART = "joindevops/cart"
-        IMAGE_SHIPPING = "joindevops/shipping"
-        IMAGE_PAYMENT = "joindevops/payment"
-        IMAGE_FRONTEND = "joindevops/frontend"
-        IMAGE_DISPATCH = "joindevops/dispatch"
-        CLUSTER_NAME = "${PROJECT}-${ENVIRONMENT}"
-        REGION = "us-east-1"
+    agent { label 'docker' }
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        skipDefaultCheckout(true)
+        timeout(time: 30, unit: 'MINUTES')
     }
-
+    parameters {
+        choice(name: 'SERVICE', choices: ['catalogue', 'user', 'cart', 'shipping', 'payment', 'frontend', 'dispatch'], description: 'Source build (verified catalogue default) or import an upstream image.')
+        choice(name: 'MODE', choices: ['build', 'import'], description: 'build: real source tests/build; import: scan/mirror an upstream image, no source tests.')
+        string(name: 'SOURCE_REPO', defaultValue: 'https://github.com/daws-90s/catalogue.git', description: 'Trusted service Git source')
+        string(name: 'SOURCE_COMMIT', defaultValue: '8e37de951f14714d88bbd90ecec775f254106eb6', description: 'Exact source commit, not a branch')
+        string(name: 'UPSTREAM_IMAGE', defaultValue: 'joindevops/catalogue:4.0.0', description: 'Import mode only; prefer a verified digest')
+        string(name: 'AWS_REGION', defaultValue: 'us-east-1', description: 'Region of the ECR registry')
+        string(name: 'ECR_PREFIX', defaultValue: 'roboshop', description: 'Terraform project/ECR repository prefix')
+        booleanParam(name: 'PUBLISH_IMAGE', defaultValue: false, description: 'Explicitly opt in to an ECR push (storage can incur cost)')
+        booleanParam(name: 'PUBLISH_GITOPS_BRANCH', defaultValue: false, description: 'After approval, push release branch for review; never deploy directly')
+    }
+    environment {
+        DOCKER_CONFIG = "${WORKSPACE}/.docker-auth"
+        CI_IMAGE = "roboshop-ci:${BUILD_NUMBER}"
+    }
     stages {
-        stage('Checkout') {
+        stage('Checkout platform') {
             steps {
                 checkout scm
-            }
-        }
-
-        stage('Build') {
-            steps {
+                sh 'mkdir -p release'
                 script {
-                    def services = ["catalogue", "user", "cart", "shipping", "payment", "frontend", "dispatch"]
-                    parallel services.collect { service ->
-                        {
-                            sh "docker build -t ${env.IMAGE_${service.toUpperCase()}}:latest ./docker/${service}/"
-                            sh "docker tag ${env.IMAGE_${service.toUpperCase()}}:latest ${env.REGISTRY}/${service}:${env.BUILD_NUMBER}"
-                            sh "docker push ${env.REGISTRY}/${service}:${env.BUILD_NUMBER}"
-                        }
+                    if (params.PUBLISH_GITOPS_BRANCH && !params.PUBLISH_IMAGE) {
+                        error('Publishing a GitOps release requires PUBLISH_IMAGE.')
+                    }
+                    if (params.MODE == 'build' && params.SERVICE != 'catalogue') {
+                        error('Catalogue is the verified source build. Add and validate a service-specific test/build before enabling another service.')
                     }
                 }
             }
         }
-
-        stage('Scan') {
+        stage('Checkout and test source') {
+            when { expression { params.MODE == 'build' } }
             steps {
-                script {
-                    sh "sonar-scanner"
-                }
+                sh '''
+                    set -eu
+                    case "$SOURCE_COMMIT" in *[!0-9a-f]*|'') exit 2;; esac
+                    test "${#SOURCE_COMMIT}" -eq 40
+                    git init source
+                    git -C source remote add origin "$SOURCE_REPO"
+                    git -C source fetch --depth 1 origin "$SOURCE_COMMIT"
+                    git -C source checkout --detach FETCH_HEAD
+                    test "$(git -C source rev-parse HEAD)" = "$SOURCE_COMMIT"
+                    # Upstream currently has package.json but no committed package-lock.json.
+                    # npm install is therefore intentional; preserve its resolved lock as evidence.
+                    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+                      -v "$WORKSPACE/source:/app" -w /app node:20.20.2-alpine3.23 \
+                      sh -ec 'npm install --no-audit --no-fund && npm test'
+                    cp source/package-lock.json release/package-lock.json
+                    cp source/junit.xml release/junit.xml
+                    git -C source rev-parse HEAD > release/source-commit.txt
+                '''
             }
         }
-
-        stage('Deploy') {
+        stage('Build or import image') {
             steps {
-                script {
-                    sh "kubectl apply -f k8s/argocd-manifests/${ENVIRONMENT}/"
-                    sh "kubectl rollout status deployment/frontend -n roboshop-${ENVIRONMENT} --timeout=300s"
+                sh '''
+                    set -eu
+                    if [ "$MODE" = build ]; then
+                      docker build --pull -f cicd/jenkins/catalogue.Dockerfile -t "$CI_IMAGE" source
+                    else
+                      docker pull "$UPSTREAM_IMAGE"
+                      docker image inspect "$UPSTREAM_IMAGE" --format '{{json .RepoDigests}}' > release/upstream-digests.json
+                      docker tag "$UPSTREAM_IMAGE" "$CI_IMAGE"
+                    fi
+                    docker image inspect "$CI_IMAGE" --format '{{.Id}}' > release/local-image-id.txt
+                '''
+            }
+        }
+        stage('Trivy security gate') {
+            steps {
+                sh '''
+                    set -eu
+                    trivy image --format json --output release/trivy.json "$CI_IMAGE"
+                    trivy image --exit-code 1 --severity HIGH,CRITICAL "$CI_IMAGE"
+                '''
+            }
+        }
+        stage('Publish to ECR') {
+            when { expression { params.PUBLISH_IMAGE } }
+            steps {
+                sh '''
+                    set -eu
+                    mkdir -p "$DOCKER_CONFIG"
+                    chmod 700 "$DOCKER_CONFIG"
+                    account="$(aws sts get-caller-identity --query Account --output text)"
+                    registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+                    repo="$ECR_PREFIX/$SERVICE"
+                    tag="build-${BUILD_NUMBER}-$(docker image inspect "$CI_IMAGE" --format '{{.Id}}' | cut -c8-19)"
+                    aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$registry"
+                    docker tag "$CI_IMAGE" "$registry/$repo:$tag"
+                    docker push "$registry/$repo:$tag"
+                    digest="$(aws ecr describe-images --region "$AWS_REGION" --repository-name "$repo" --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)"
+                    printf '%s\n' "$registry/$repo" > release/repository.txt
+                    printf '%s\n' "$digest" > release/digest.txt
+                    printf '%s\n' "$tag" > release/tag.txt
+                    python3 scripts/promote-image.py --environment dev --service "$SERVICE" --image "$registry/$repo" --digest "$digest"
+                    git diff -- k8s/argocd-manifests/roboshop-dev/kustomization.yaml > release/gitops.patch
+                '''
+            }
+        }
+        stage('Propose GitOps change') {
+            when { expression { params.PUBLISH_GITOPS_BRANCH } }
+            steps {
+                input message: 'Publish a release branch for review? Argo CD will deploy only after the reviewed change is merged.'
+                withCredentials([usernamePassword(credentialsId: 'github-gitops', usernameVariable: 'GIT_USER', passwordVariable: 'GIT_TOKEN')]) {
+                    sh '''
+                        set +x
+                        set -eu
+                        helper="$(mktemp)"
+                        trap 'rm -f "$helper"' EXIT
+                        cat > "$helper" <<'ASKPASS'
+#!/bin/sh
+case "$1" in
+  *Username*) printf '%s\n' "$GIT_USER" ;;
+  *) printf '%s\n' "$GIT_TOKEN" ;;
+esac
+ASKPASS
+                        chmod 700 "$helper"
+                        branch="release/$SERVICE-$BUILD_NUMBER-$(cut -c8-19 release/digest.txt)"
+                        git config user.name "RoboShop CI"
+                        git config user.email "ci@users.noreply.github.com"
+                        git add k8s/argocd-manifests/roboshop-dev/kustomization.yaml
+                        git commit -m "release: $SERVICE $(cat release/digest.txt)"
+                        GIT_ASKPASS="$helper" GIT_TERMINAL_PROMPT=0 git push https://github.com/dhanushgs7/roboshop-platform.git "HEAD:refs/heads/$branch"
+                        echo "Review and merge release branch: $branch"
+                    '''
                 }
             }
         }
     }
-
     post {
         always {
-            cleanWs()
+            archiveArtifacts artifacts: 'release/**', allowEmptyArchive: true
+            junit testResults: 'release/junit.xml', allowEmptyResults: true
+            sh 'rm -rf "$DOCKER_CONFIG"; docker image rm "$CI_IMAGE" >/dev/null 2>&1 || true'
+            deleteDir()
         }
     }
 }

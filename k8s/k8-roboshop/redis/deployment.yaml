@@ -1,8 +1,21 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-data
+  labels:
+    project: roboshop
+    component: redis
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: redis
-  namespace: roboshop
   labels:
     project: roboshop
     tier: db
@@ -24,12 +37,56 @@ spec:
       containers:
       - name: redis
         image: redis:7
+        securityContext:
+          allowPrivilegeEscalation: false
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        ports:
+        - name: service
+          containerPort: 6379
+        volumeMounts:
+        - name: data
+          mountPath: /data
+        readinessProbe:
+          tcpSocket:
+            port: 6379
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          tcpSocket:
+            port: 6379
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        startupProbe:
+          tcpSocket:
+            port: 6379
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 30
+        args:
+        - redis-server
+        - --appendonly
+        - 'yes'
+      automountServiceAccountToken: false
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: redis-data
+  strategy:
+    type: Recreate
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: redis
-  namespace: roboshop
   labels:
     project: roboshop
     tier: db
@@ -40,6 +97,6 @@ spec:
     tier: db
     component: redis
   ports:
-    - protocol: TCP
-      port: 6379
-      targetPort: 6379
+  - protocol: TCP
+    port: 6379
+    targetPort: 6379

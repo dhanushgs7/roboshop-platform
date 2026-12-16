@@ -1,17 +1,21 @@
 apiVersion: v1
-kind: Secret
+kind: PersistentVolumeClaim
 metadata:
-  name: mysql
-  namespace: roboshop
-type: Opaque
-data:
-  MYSQL_ALLOW_EMPTY_PASSWORD: "eWVzCg=="
+  name: mysql-data
+  labels:
+    project: roboshop
+    component: mysql
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: mysql
-  namespace: roboshop
   labels:
     project: roboshop
     tier: db
@@ -33,16 +37,70 @@ spec:
       containers:
       - name: mysql
         image: joindevops/mysql:4.0.0
-        args: ["--mysql-native-password=ON"]
+        args:
+        - --mysql-native-password=ON
         env:
         - name: MYSQL_ROOT_PASSWORD
-          value: "RoboShop@1"
+          valueFrom:
+            secretKeyRef:
+              name: mysql-credentials
+              key: rootPassword
+        - name: MYSQL_USER
+          valueFrom:
+            secretKeyRef:
+              name: mysql-credentials
+              key: username
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mysql-credentials
+              key: password
+        securityContext:
+          allowPrivilegeEscalation: false
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 200m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        ports:
+        - name: service
+          containerPort: 3306
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/mysql
+        readinessProbe:
+          tcpSocket:
+            port: 3306
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          tcpSocket:
+            port: 3306
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        startupProbe:
+          tcpSocket:
+            port: 3306
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 30
+      automountServiceAccountToken: false
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: mysql-data
+  strategy:
+    type: Recreate
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: mysql
-  namespace: roboshop
   labels:
     project: roboshop
     tier: db
@@ -53,6 +111,6 @@ spec:
     tier: db
     component: mysql
   ports:
-    - protocol: TCP
-      port: 3306
-      targetPort: 3306
+  - protocol: TCP
+    port: 3306
+    targetPort: 3306

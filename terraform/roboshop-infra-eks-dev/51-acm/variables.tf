@@ -7,9 +7,17 @@ variable "environment" {
 }
 
 variable "domain_name" {
-    default = "daws90s.shop" # UPDATE: Change to your registered domain
+    type = string
+    description = "Registered domain delegated to Route 53"
 }
 
 variable "zone_id" {
-    default = "Z066634718QLHEIVTAD6S" # UPDATE: Change to your Route53 hosted zone ID
+    type = string
+    description = "Public Route 53 hosted zone ID"
+}
+
+variable "aws_region" {
+  description = "AWS region for this stack"
+  type        = string
+  default     = "us-east-1"
 }

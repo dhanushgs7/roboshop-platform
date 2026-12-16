@@ -1,53 +1,109 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rabbitmq-data
+  labels:
+    project: roboshop
+    component: rabbitmq
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: rabbitmq
-  namespace: roboshop
   labels:
     project: roboshop
-    tier: message-queue
+    tier: db
     component: rabbitmq
 spec:
   replicas: 1
   selector:
     matchLabels:
       project: roboshop
-      tier: message-queue
+      tier: db
       component: rabbitmq
   template:
     metadata:
       labels:
         project: roboshop
-        tier: message-queue
+        tier: db
         component: rabbitmq
     spec:
       containers:
       - name: rabbitmq
-        image: rabbitmq:3-management
+        image: rabbitmq:3
+        securityContext:
+          allowPrivilegeEscalation: false
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        ports:
+        - name: service
+          containerPort: 5672
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/rabbitmq
+        readinessProbe:
+          tcpSocket:
+            port: 5672
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          tcpSocket:
+            port: 5672
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        startupProbe:
+          tcpSocket:
+            port: 5672
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 30
         env:
         - name: RABBITMQ_DEFAULT_USER
-          value: "guest"
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: username
         - name: RABBITMQ_DEFAULT_PASS
-          value: "guest"
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: password
+      automountServiceAccountToken: false
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: rabbitmq-data
+  strategy:
+    type: Recreate
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: rabbitmq
-  namespace: roboshop
   labels:
     project: roboshop
-    tier: message-queue
+    tier: db
     component: rabbitmq
 spec:
   selector:
     project: roboshop
-    tier: message-queue
+    tier: db
     component: rabbitmq
   ports:
-    - protocol: TCP
-      port: 5672
-      targetPort: 5672
-    - protocol: TCP
-      port: 15672
-      targetPort: 15672
+  - protocol: TCP
+    port: 5672
+    targetPort: 5672

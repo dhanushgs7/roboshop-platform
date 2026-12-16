@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: roboshop-prod
+resources:
+- 01-namespace.yaml
+- ../../k8-roboshop
+replicas:
+- name: catalogue
+  count: 2
+- name: user
+  count: 2
+- name: cart
+  count: 2
+- name: shipping
+  count: 2
+- name: payment
+  count: 2
+- name: frontend
+  count: 2
+- name: dispatch
+  count: 2

@@ -1,10 +1,10 @@
 resource "aws_iam_instance_profile" "bastion" {
-  name = "bastion-instance-profile"
+  name = "${local.common_name}-bastion-instance-profile"
   role = aws_iam_role.bastion_role.name
 }
 
 resource "aws_iam_role" "bastion_role" {
-  name = "bastion-eks-role"
+  name = "${local.common_name}-bastion-eks-role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -17,30 +17,25 @@ resource "aws_iam_role" "bastion_role" {
   })
 }
 
-resource "aws_iam_role_policy_attachment" "bastion_worker" {
-  role       = aws_iam_role.bastion_role.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
-}
-
-resource "aws_iam_role_policy_attachment" "bastion_ecr" {
-  role       = aws_iam_role.bastion_role.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
-}
-
 resource "aws_iam_role_policy_attachment" "bastion_ssm" {
   role       = aws_iam_role.bastion_role.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
 resource "aws_instance" "bastion" {
-  ami                    = var.bastion_ami
+  ami                    = coalesce(var.bastion_ami, data.aws_ami.al2023.id)
   instance_type          = var.bastion_instance_type
   vpc_security_group_ids = [local.bastion_sg_id]
-  subnet_id              = local.public_subnet_id
+  subnet_id              = local.private_subnet_id
   iam_instance_profile   = aws_iam_instance_profile.bastion.name
+  associate_public_ip_address = false
+  metadata_options {
+    http_tokens = "required"
+  }
 
   root_block_device {
-    volume_size = 50
+    encrypted   = true
+    volume_size = 20
     volume_type = "gp3"
     tags = merge(
       {
@@ -59,7 +54,7 @@ resource "aws_instance" "bastion" {
 }
 
 resource "aws_iam_role" "runner_role" {
-  name = "runner-eks-role"
+  name = "${local.common_name}-runner-eks-role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -72,12 +67,27 @@ resource "aws_iam_role" "runner_role" {
   })
 }
 
-resource "aws_iam_role_policy_attachment" "runner_worker" {
-  role       = aws_iam_role.runner_role.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
+
+data "aws_partition" "current" {}
+
+locals {
+  cluster_arn = "arn:${data.aws_partition.current.partition}:eks:${var.aws_region}:${data.aws_caller_identity.current.account_id}:cluster/${local.eks_cluster_name}"
 }
 
-resource "aws_iam_role_policy_attachment" "runner_ecr" {
-  role       = aws_iam_role.runner_role.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+resource "aws_iam_role_policy" "bastion_describe" {
+  role = aws_iam_role.bastion_role.id
+  name = "describe-roboshop-cluster"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "eks:DescribeCluster", Resource = local.cluster_arn }]
+  })
+}
+
+resource "aws_iam_role_policy" "runner_describe" {
+  role = aws_iam_role.runner_role.id
+  name = "describe-roboshop-cluster"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "eks:DescribeCluster", Resource = local.cluster_arn }]
+  })
 }

@@ -49,7 +49,3 @@ data "aws_ssm_parameter" "sonar_sg_id" {
 data "aws_ssm_parameter" "runner_sg_id" {
   name = "/${var.project}/${var.environment}/runner_sg_id"
 }
-
-data "http" "my_public_ip" {
-  url = "https://checkip.amazonaws.com"
-}

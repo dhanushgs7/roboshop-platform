@@ -1,0 +1,27 @@
+# Terraform state, secrets, and provider downloads
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+!*.tfvars.json.example
+crash.log
+crash.*.log
+*.backend.hcl
+# Commit .terraform.lock.hcl after a successful init.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.kubeconfig
+secrets/
+__pycache__/
+*.py[cod]
+.venv/
+coverage/
+node_modules/
+release/
+rendered/

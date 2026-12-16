@@ -1,8 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payment
+data:
+  CART_HOST: cart
+  CART_PORT: '8080'
+  USER_HOST: user
+  USER_PORT: '8080'
+  AMQP_HOST: rabbitmq
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: payment
-  namespace: roboshop
   labels:
     project: roboshop
     tier: backend
@@ -23,22 +33,60 @@ spec:
     spec:
       containers:
       - name: payment
-        image: joindevops/payment:1.0
+        image: joindevops/payment:4.0.0
         ports:
-        - containerPort: 8080
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          tcpSocket:
+            port: 8080
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        envFrom:
+        - configMapRef:
+            name: payment
+        securityContext:
+          allowPrivilegeEscalation: false
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
         env:
-        - name: USER
-          value: "user:8080"
-        - name: CART
-          value: "cart:8080"
-        - name: RABBITMQ
-          value: "rabbitmq:5672"
+        - name: AMQP_USER
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: username
+        - name: AMQP_PASS
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: password
+      automountServiceAccountToken: false
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: payment
-  namespace: roboshop
   labels:
     project: roboshop
     tier: backend
@@ -49,6 +97,6 @@ spec:
     tier: backend
     component: payment
   ports:
-    - protocol: TCP
-      port: 8080
-      targetPort: 8080
+  - protocol: TCP
+    port: 8080
+    targetPort: 8080

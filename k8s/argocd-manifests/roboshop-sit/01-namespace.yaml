@@ -3,5 +3,5 @@ kind: Namespace
 metadata:
   name: roboshop-sit
   labels:
-    environment: sit
     project: roboshop
+    environment: sit
