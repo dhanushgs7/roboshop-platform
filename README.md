@@ -8,7 +8,7 @@
 
 ## Project scope
 
-RoboShop demonstrates the platform side of an e-commerce microservice application: modular AWS provisioning, Kubernetes service discovery and storage, source testing and image scanning in Jenkins, immutable images in ECR, and declarative Argo CD deployment. Most application images and catalogue source originate upstream; the public image references are pinned to registry digests observed in CI, not floating tags. This repository adds a small original Dispatch order consumer, a credential-compatible build of the upstream Java Shipping service, infrastructure and delivery configuration. It is not the original implementation of the upstream application.
+RoboShop demonstrates the platform side of an e-commerce microservice application: modular AWS provisioning, Kubernetes service discovery and storage, source testing and image scanning in Jenkins, immutable images in ECR, and declarative Argo CD deployment. Most application images and catalogue source originate upstream; the public image references are pinned to registry digests observed in CI, not floating tags. This repository adds a small original Dispatch order consumer, a credential-compatible, modernized build of the upstream Java Shipping service, infrastructure and delivery configuration. It is not the original implementation of the upstream application.
 
 **Status:** learning/development platform. Repository formatting, all ten Terraform validations, four Kubernetes overlay schema validations and the repository secret gate have run successfully (see evidence); live AWS provisioning, a successful Jenkins release, Argo CD synchronization, and an end-to-end checkout must be demonstrated before claiming a verified production deployment. See [evidence](docs/evidence/README.md) and [known limitations](docs/security.md). The local path requires neither AWS credentials nor a domain.
 
@@ -120,7 +120,7 @@ k8s/argocd/                       AppProject and four Argo CD Applications
 k8s/eks-storageclass.yaml          Optional EKS encrypted gp3 storage class
 terraform/roboshop-infra-eks-dev/  Independently initialized AWS stacks
 services/dispatch/                Original order worker, Dockerfile and tests
-services/shipping/                Upstream Java build and credential patch
+services/shipping/                Upstream Java build and modernization patch
 scripts/                          Validation, state bootstrap, secrets, promotion and checks
 docs/                             Architecture, deployment, security, troubleshooting and evidence
 ```

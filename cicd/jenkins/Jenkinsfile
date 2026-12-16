@@ -95,7 +95,7 @@ pipeline {
                     elif [ "$MODE" = build ] && [ "$SERVICE" = shipping ]; then
                       bash scripts/build-shipping.sh "$CI_IMAGE"
                       printf '%s\n' 55292e2199f2fb00a165b1f7d3045fe7f8922038 > release/source-commit.txt
-                      cp services/shipping/credentials.patch release/shipping-credentials.patch
+                      cp services/shipping/modernization.patch release/shipping-modernization.patch
                     elif [ "$MODE" = build ]; then
                       docker build --pull -f cicd/jenkins/catalogue.Dockerfile -t "$CI_IMAGE" source
                     else

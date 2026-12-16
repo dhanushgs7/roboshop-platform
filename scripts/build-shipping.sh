@@ -11,9 +11,9 @@ git -C "$tmp/source" remote add origin https://github.com/instana/robot-shop.git
 git -C "$tmp/source" fetch --depth 1 origin "$revision"
 git -C "$tmp/source" checkout --detach FETCH_HEAD
 test "$(git -C "$tmp/source" rev-parse HEAD)" = "$revision"
-git -C "$tmp/source" apply --check "$root/services/shipping/credentials.patch"
-git -C "$tmp/source" apply "$root/services/shipping/credentials.patch"
-# No registry push. The upstream tree has no Shipping test directory; the kind
-# checkout test exercises its actual SQL queries and cart integration.
+git -C "$tmp/source" apply --check "$root/services/shipping/modernization.patch"
+git -C "$tmp/source" apply "$root/services/shipping/modernization.patch"
+# No registry push. The patch adds shipping calculation and cart HTTP tests.
+# The kind checkout test also exercises actual SQL queries and cart integration.
 docker build --pull -f "$root/services/shipping/Dockerfile" -t "$image" "$tmp/source/shipping"
 echo "Shipping upstream revision: $revision"

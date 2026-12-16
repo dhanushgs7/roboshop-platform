@@ -13,7 +13,7 @@ Terraform CLI runs init with the backend disabled and validate for each stack. K
 
 ## 1. Local Kubernetes (recommended)
 
-Follow the root README. Verify the current context is local. Each environment uses one namespace; create secrets before deploying the overlay. Four namespaces are templates, not a requirement to launch them all. Ensure storage class and sufficient memory. Public base image digests were captured from actual Docker pulls. The kind preload script builds and loads the repository-owned Dispatch image and the credential-patched upstream Java Shipping image before local deployment. Images/credential compatibility and seed data must pass the tests described in [security](security.md).
+Follow the root README. Verify the current context is local. Each environment uses one namespace; create secrets before deploying the overlay. Four namespaces are templates, not a requirement to launch them all. Ensure storage class and sufficient memory. Public base image digests were captured from actual Docker pulls. The kind preload script builds and loads the repository-owned Dispatch image and the modernized upstream Java Shipping image before local deployment. Images/credential compatibility and seed data must pass the tests described in [security](security.md).
 
 Delete only the intended test namespace when done (this deletes all namespaced workloads and may delete PVC data):
 

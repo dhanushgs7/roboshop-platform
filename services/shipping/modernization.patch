@@ -1,0 +1,876 @@
+diff --git a/shipping/pom.xml b/shipping/pom.xml
+--- a/shipping/pom.xml
++++ b/shipping/pom.xml
+@@ -1,78 +1,48 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+-	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+-	<modelVersion>4.0.0</modelVersion>
+-	<parent>
+-		<groupId>org.springframework.boot</groupId>
+-		<artifactId>spring-boot-starter-parent</artifactId>
+-		<version>2.3.3.RELEASE</version>
+-		<relativePath/> <!-- lookup parent from repository -->
+-	</parent>
+-	<groupId>com.instana</groupId>
+-	<artifactId>shipping</artifactId>
+-	<version>1.0</version>
+-	<name>shipping service</name>
+-	<description>Shipping calculations</description>
+-
+-	<properties>
+-		<java.version>1.8</java.version>
+-	</properties>
+-
+-	<dependencies>
+-		<dependency>
+-			<groupId>org.springframework.boot</groupId>
+-			<artifactId>spring-boot-starter-data-jpa</artifactId>
+-		</dependency>
+-		<dependency>
+-			<groupId>org.springframework.boot</groupId>
+-			<artifactId>spring-boot-starter-web</artifactId>
+-		</dependency>
+-        <dependency>
+-            <groupId>org.springframework.retry</groupId>
+-            <artifactId>spring-retry</artifactId>
+-        </dependency>
+-        <dependency>
+-            <groupId>org.springframework.boot</groupId>
+-            <artifactId>spring-boot-starter-actuator</artifactId>
+-        </dependency>
+-
+-		<dependency>
+-			<groupId>com.instana</groupId>
+-			<artifactId>instana-java-sdk</artifactId>
+-			<version>1.2.0</version>
+-		</dependency>
+-
+-		<dependency>
+-			<groupId>mysql</groupId>
+-			<artifactId>mysql-connector-java</artifactId>
+-			<scope>runtime</scope>
+-		</dependency>
+-        <dependency>
+-            <groupId>org.apache.httpcomponents</groupId>
+-            <artifactId>httpclient</artifactId>
+-            <version>4.5.12</version>
+-        </dependency>
+-
+-		<dependency>
+-			<groupId>org.springframework.boot</groupId>
+-			<artifactId>spring-boot-starter-test</artifactId>
+-			<scope>test</scope>
+-			<exclusions>
+-				<exclusion>
+-					<groupId>org.junit.vintage</groupId>
+-					<artifactId>junit-vintage-engine</artifactId>
+-				</exclusion>
+-			</exclusions>
+-		</dependency>
+-	</dependencies>
+-
+-	<build>
+-		<plugins>
+-			<plugin>
+-				<groupId>org.springframework.boot</groupId>
+-				<artifactId>spring-boot-maven-plugin</artifactId>
+-			</plugin>
+-		</plugins>
+-	</build>
+-
++<project xmlns="http://maven.apache.org/POM/4.0.0"
++         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
++         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
++    <modelVersion>4.0.0</modelVersion>
++    <parent>
++        <groupId>org.springframework.boot</groupId>
++        <artifactId>spring-boot-starter-parent</artifactId>
++        <version>4.2.0</version>
++        <relativePath/>
++    </parent>
++    <groupId>com.instana</groupId>
++    <artifactId>shipping</artifactId>
++    <version>1.0</version>
++    <name>Shipping service</name>
++    <description>Robot Shop shipping calculations</description>
++    <properties>
++        <java.version>21</java.version>
++    </properties>
++    <dependencies>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-data-jpa</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-webmvc</artifactId>
++        </dependency>
++        <dependency>
++            <groupId>com.mysql</groupId>
++            <artifactId>mysql-connector-j</artifactId>
++            <scope>runtime</scope>
++        </dependency>
++        <dependency>
++            <groupId>org.springframework.boot</groupId>
++            <artifactId>spring-boot-starter-test</artifactId>
++            <scope>test</scope>
++        </dependency>
++    </dependencies>
++    <build>
++        <plugins>
++            <plugin>
++                <groupId>org.springframework.boot</groupId>
++                <artifactId>spring-boot-maven-plugin</artifactId>
++            </plugin>
++        </plugins>
++    </build>
+ </project>
+diff --git a/shipping/src/main/java/com/instana/robotshop/shipping/City.java b/shipping/src/main/java/com/instana/robotshop/shipping/City.java
+--- a/shipping/src/main/java/com/instana/robotshop/shipping/City.java
++++ b/shipping/src/main/java/com/instana/robotshop/shipping/City.java
+@@ -1,21 +1,18 @@
+ package com.instana.robotshop.shipping;
+ 
+-import javax.persistence.Table;
+-import javax.persistence.Entity;
+-import javax.persistence.GeneratedValue;
+-import javax.persistence.GenerationType;
+-import javax.persistence.Id;
+-import javax.persistence.Column;
+-
+-/*
+-* Bean for City
+-*/
+-@Entity
+-@Table(name = "cities")
+-public class City {
+-
+-    @Id
+-    @GeneratedValue(strategy = GenerationType.AUTO)
++import jakarta.persistence.Table;
++import jakarta.persistence.Entity;
++import jakarta.persistence.Id;
++import jakarta.persistence.Column;
++
++/*
++* Bean for City
++*/
++@Entity
++@Table(name = "cities")
++public class City {
++
++    @Id
+     private long uuid;
+ 
+     @Column(name = "country_code")
+diff --git a/shipping/src/main/java/com/instana/robotshop/shipping/Code.java b/shipping/src/main/java/com/instana/robotshop/shipping/Code.java
+--- a/shipping/src/main/java/com/instana/robotshop/shipping/Code.java
++++ b/shipping/src/main/java/com/instana/robotshop/shipping/Code.java
+@@ -1,20 +1,17 @@
+ package com.instana.robotshop.shipping;
+ 
+-import javax.persistence.Table;
+-import javax.persistence.Entity;
+-import javax.persistence.GeneratedValue;
+-import javax.persistence.GenerationType;
+-import javax.persistence.Id;
+-
+-/*
+-* Bean for Code
+-*/
+-@Entity
+-@Table(name = "codes")
+-public class Code {
+-
+-    @Id
+-    @GeneratedValue(strategy = GenerationType.AUTO)
++import jakarta.persistence.Table;
++import jakarta.persistence.Entity;
++import jakarta.persistence.Id;
++
++/*
++* Bean for Code
++*/
++@Entity
++@Table(name = "codes")
++public class Code {
++
++    @Id
+     private long uuid;
+ 
+     private String code;
+diff --git a/shipping/src/main/java/com/instana/robotshop/shipping/CityRepository.java b/shipping/src/main/java/com/instana/robotshop/shipping/CityRepository.java
+--- a/shipping/src/main/java/com/instana/robotshop/shipping/CityRepository.java
++++ b/shipping/src/main/java/com/instana/robotshop/shipping/CityRepository.java
+@@ -1,17 +1,12 @@
+ package com.instana.robotshop.shipping;
+ 
+ import java.util.List;
+-
+-import org.springframework.data.repository.CrudRepository;
+-import org.springframework.data.jpa.repository.Query;
+-
+-public interface CityRepository extends CrudRepository<City, Long> {
+-    List<City> findByCode(String code);
+-
+-    @Query(
+-        value = "select c from City c where c.code = ?1 and c.city like ?2%"
+-    )
+-    List<City> match(String code, String text);
+-
+-    City findById(long id);
++import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Query;
++
++public interface CityRepository extends JpaRepository<City, Long> {
++    List<City> findByCode(String code);
++
++    @Query("select c from City c where c.code = ?1 and c.city like concat(?2, '%')")
++    List<City> match(String code, String text);
+ }
+diff --git a/shipping/src/main/java/com/instana/robotshop/shipping/CodeRepository.java b/shipping/src/main/java/com/instana/robotshop/shipping/CodeRepository.java
+--- a/shipping/src/main/java/com/instana/robotshop/shipping/CodeRepository.java
++++ b/shipping/src/main/java/com/instana/robotshop/shipping/CodeRepository.java
+@@ -1,12 +1,6 @@
+ package com.instana.robotshop.shipping;
+ 
+-import java.util.List;
+-
+-import org.springframework.data.repository.PagingAndSortingRepository;
+-
+-public interface CodeRepository extends PagingAndSortingRepository<Code, Long> {
+-
+-    Iterable<Code> findAll();
+-
+-    Code findById(long id);
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface CodeRepository extends JpaRepository<Code, Long> {
+ }
+diff --git a/shipping/src/main/java/com/instana/robotshop/shipping/ShippingServiceApplication.java b/shipping/src/main/java/com/instana/robotshop/shipping/ShippingServiceApplication.java
+--- a/shipping/src/main/java/com/instana/robotshop/shipping/ShippingServiceApplication.java
++++ b/shipping/src/main/java/com/instana/robotshop/shipping/ShippingServiceApplication.java
+@@ -1,76 +1,11 @@
+ package com.instana.robotshop.shipping;
+ 
+-import javax.servlet.http.HttpServletRequest;
+-import javax.servlet.http.HttpServletResponse;
+-import javax.sql.DataSource;
+-
+-import com.instana.sdk.support.SpanSupport;
+-import org.springframework.boot.SpringApplication;
+-import org.springframework.boot.autoconfigure.SpringBootApplication;
+-
+-import org.springframework.beans.BeansException;
+-import org.springframework.beans.factory.config.BeanPostProcessor;
+-import org.springframework.context.annotation.Bean;
+-import org.springframework.core.Ordered;
+-import org.springframework.core.annotation.Order;
+-import org.springframework.retry.annotation.EnableRetry;
+-import org.springframework.web.servlet.config.annotation.EnableWebMvc;
+-import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+-import org.springframework.web.servlet.handler.HandlerInterceptorAdapter;
+-
+-import java.util.Random;
+-
+-@SpringBootApplication
+-@EnableRetry
+-@EnableWebMvc
+-public class ShippingServiceApplication implements WebMvcConfigurer {
+-
+-    private static final String[] DATA_CENTERS = {
+-            "asia-northeast2",
+-            "asia-south1",
+-            "europe-west3",
+-            "us-east1",
+-            "us-west1"
+-    };
+-
+-    public static void main(String[] args) {
+-        SpringApplication.run(ShippingServiceApplication.class, args);
+-    }
+-
+-    @Bean
+-    public BeanPostProcessor dataSourceWrapper() {
+-        return new DataSourcePostProcessor();
+-    }
+-
+-    @Order(Ordered.HIGHEST_PRECEDENCE)
+-    private static class DataSourcePostProcessor implements BeanPostProcessor {
+-        @Override
+-        public Object postProcessBeforeInitialization(Object bean, String name) throws BeansException {
+-            if (bean instanceof DataSource) {
+-                bean = new RetryableDataSource((DataSource)bean);
+-            }
+-            return bean;
+-        }
+-
+-        @Override
+-        public Object postProcessAfterInitialization(Object bean, String name) throws BeansException {
+-            return bean;
+-        }
+-    }
+-
+-    @Override
+-    public void addInterceptors(InterceptorRegistry registry) {
+-        registry.addInterceptor(new InstanaDatacenterTagInterceptor());
+-    }
+-
+-    private static class InstanaDatacenterTagInterceptor extends HandlerInterceptorAdapter {
+-        @Override
+-        public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+-
+-            SpanSupport.annotate("datacenter", DATA_CENTERS[new Random().nextInt(DATA_CENTERS.length)]);
+-
+-            return super.preHandle(request, response, handler);
+-        }
++import org.springframework.boot.SpringApplication;
++import org.springframework.boot.autoconfigure.SpringBootApplication;
++
++@SpringBootApplication
++public class ShippingServiceApplication {
++    public static void main(String[] args) {
++        SpringApplication.run(ShippingServiceApplication.class, args);
+     }
+ }
+diff --git a/shipping/src/main/java/com/instana/robotshop/shipping/JpaConfig.java b/shipping/src/main/java/com/instana/robotshop/shipping/JpaConfig.java
+--- a/shipping/src/main/java/com/instana/robotshop/shipping/JpaConfig.java
++++ b/shipping/src/main/java/com/instana/robotshop/shipping/JpaConfig.java
+@@ -1,29 +1,27 @@
+ package com.instana.robotshop.shipping;
+ 
+-import org.slf4j.Logger;
+-import org.slf4j.LoggerFactory;
+-import javax.sql.DataSource;
+-import org.springframework.boot.jdbc.DataSourceBuilder;
+-import org.springframework.context.annotation.Configuration;
+-import org.springframework.context.annotation.Bean;
+-
+-@Configuration
+-public class JpaConfig {
+-    private static final Logger logger = LoggerFactory.getLogger(JpaConfig.class);
+-
+-    @Bean
+-    public DataSource getDataSource() {
+-        String JDBC_URL = String.format("jdbc:mysql://%s/cities?useSSL=false&autoReconnect=true", System.getenv("DB_HOST") == null ? "mysql" : System.getenv("DB_HOST"));
+-
+-        logger.info("jdbc url {}", JDBC_URL);
+-
+-        DataSourceBuilder bob = DataSourceBuilder.create();
+-
+-        bob.driverClassName("com.mysql.jdbc.Driver");
+-        bob.url(JDBC_URL);
+-        bob.username("shipping");
+-        bob.password("secret");
+-
+-        return bob.build();
++import com.zaxxer.hikari.HikariConfig;
++import com.zaxxer.hikari.HikariDataSource;
++import org.springframework.context.annotation.Configuration;
++import org.springframework.context.annotation.Bean;
++
++@Configuration
++public class JpaConfig {
++    @Bean(destroyMethod = "close")
++    public HikariDataSource getDataSource() {
++        String host = System.getenv().getOrDefault("DB_HOST", "mysql");
++        String username = System.getenv("DB_USER");
++        String password = System.getenv("DB_PASSWORD");
++        if (username == null || username.isBlank() || password == null || password.isBlank()) {
++            throw new IllegalStateException("DB_USER and DB_PASSWORD must be set");
++        }
++
++        HikariConfig config = new HikariConfig();
++        config.setJdbcUrl("jdbc:mysql://" + host + "/cities?sslMode=REQUIRED&autoReconnect=true");
++        config.setUsername(username);
++        config.setPassword(password);
++        config.setConnectionTimeout(5000);
++        config.setInitializationFailTimeout(90000);
++        return new HikariDataSource(config);
+     }
+ }
+diff --git a/shipping/src/main/java/com/instana/robotshop/shipping/RetryableDataSource.java b/shipping/src/main/java/com/instana/robotshop/shipping/RetryableDataSource.java
+deleted file mode 100644
+--- a/shipping/src/main/java/com/instana/robotshop/shipping/RetryableDataSource.java
++++ /dev/null
+@@ -1,30 +0,0 @@
+-package com.instana.robotshop.shipping;
+-
+-import java.sql.Connection;
+-import java.sql.SQLException;
+-import javax.sql.DataSource;
+-
+-import org.springframework.jdbc.datasource.AbstractDataSource;
+-import org.springframework.retry.annotation.Retryable;
+-import org.springframework.retry.annotation.Backoff;
+-
+-class RetryableDataSource extends AbstractDataSource {
+-    private DataSource delegate;
+-
+-    public RetryableDataSource(DataSource delegate) {
+-        this.delegate = delegate;
+-    }
+-
+-    @Override
+-    @Retryable(maxAttempts = 10, backoff = @Backoff(multiplier = 2.3, maxDelay = 30000))
+-    public Connection getConnection() throws SQLException {
+-        return delegate.getConnection();
+-    }
+-
+-    @Override
+-    @Retryable(maxAttempts = 10, backoff = @Backoff(multiplier = 2.3, maxDelay = 30000))
+-    public Connection getConnection(String username, String password) throws SQLException {
+-        return delegate.getConnection(username, password);
+-    }
+-}
+-
+diff --git a/shipping/src/main/java/com/instana/robotshop/shipping/CartHelper.java b/shipping/src/main/java/com/instana/robotshop/shipping/CartHelper.java
+--- a/shipping/src/main/java/com/instana/robotshop/shipping/CartHelper.java
++++ b/shipping/src/main/java/com/instana/robotshop/shipping/CartHelper.java
+@@ -1,75 +1,49 @@
+ package com.instana.robotshop.shipping;
+ 
+-import java.io.BufferedReader;
+-import java.io.InputStreamReader;
+-import java.io.IOException;
+-
+-import org.slf4j.Logger;
+-import org.slf4j.LoggerFactory;
+-
+-import org.apache.http.client.methods.CloseableHttpResponse;
+-import org.apache.http.client.methods.HttpPost;
+-import org.apache.http.entity.StringEntity;
+-import org.apache.http.impl.client.HttpClients;
+-import org.apache.http.impl.client.CloseableHttpClient;
+-import org.apache.http.params.BasicHttpParams;
+-import org.apache.http.params.HttpConnectionParams;
+-import org.apache.http.params.HttpParams;
+-
+-public class CartHelper {
+-    private static final Logger logger = LoggerFactory.getLogger(CartHelper.class);
+-    
+-    private String baseUrl;
+-
+-    public CartHelper(String baseUrl) {
+-        this.baseUrl = baseUrl;
+-    }
+-
+-    // TODO - Remove deprecated calls
+-    public String addToCart(String id, String data) {
+-        logger.info("add shipping to cart {}", id);
+-        StringBuilder buffer = new StringBuilder();
+-
+-        CloseableHttpClient httpClient = null;
+-        try {
+-            // set timeout to 5 secs
+-            HttpParams httpParams = new BasicHttpParams();
+-            HttpConnectionParams.setConnectionTimeout(httpParams, 5000);
+-
+-            httpClient = HttpClients.createDefault();
+-            HttpPost postRequest = new HttpPost(baseUrl + id);
+-            StringEntity payload = new StringEntity(data);
+-            payload.setContentType("application/json");
+-            postRequest.setEntity(payload);
+-            CloseableHttpResponse res = httpClient.execute(postRequest);
+-
+-            if (res.getStatusLine().getStatusCode() == 200) {
+-                BufferedReader in = new BufferedReader(new InputStreamReader(res.getEntity().getContent()));
+-                String line;
+-                while ((line = in.readLine()) != null) {
+-                    buffer.append(line);
+-                }
+-            } else {
+-                logger.warn("Failed with code {}", res.getStatusLine().getStatusCode());
+-            }
+-            try {
+-                res.close();
+-            } catch(IOException e) {
+-                logger.warn("httpresponse", e);
+-            }
+-        } catch(Exception e) {
+-            logger.warn("http client exception", e);
+-        } finally {
+-            if (httpClient != null) {
+-                try {
+-                    httpClient.close();
+-                } catch(IOException e) {
+-                    logger.warn("httpclient", e);
+-                }
+-            }
+-        }
+-
+-        // this will be empty on error
+-        return buffer.toString();
++import java.io.IOException;
++import java.net.URI;
++import java.net.URLEncoder;
++import java.net.http.HttpClient;
++import java.net.http.HttpRequest;
++import java.net.http.HttpResponse;
++import java.nio.charset.StandardCharsets;
++import java.time.Duration;
++
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++
++public class CartHelper {
++    private static final Logger logger = LoggerFactory.getLogger(CartHelper.class);
++    private static final HttpClient CLIENT = HttpClient.newBuilder()
++        .connectTimeout(Duration.ofSeconds(5))
++        .followRedirects(HttpClient.Redirect.NEVER)
++        .build();
++
++    private final String baseUrl;
++
++    public CartHelper(String baseUrl) {
++        this.baseUrl = baseUrl;
++    }
++
++    public String addToCart(String id, String data) {
++        try {
++            String encoded = URLEncoder.encode(id, StandardCharsets.UTF_8).replace("+", "%20");
++            HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + encoded))
++                .timeout(Duration.ofSeconds(5))
++                .header("Content-Type", "application/json")
++                .POST(HttpRequest.BodyPublishers.ofString(data, StandardCharsets.UTF_8))
++                .build();
++            HttpResponse<String> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
++            if (response.statusCode() == 200) {
++                return response.body();
++            }
++            logger.warn("Cart returned HTTP {}", response.statusCode());
++        } catch (InterruptedException e) {
++            Thread.currentThread().interrupt();
++            logger.warn("Cart request interrupted");
++        } catch (IOException | IllegalArgumentException e) {
++            logger.warn("Cart request failed: {}", e.getClass().getSimpleName());
++        }
++        return "";
+     }
+ }
+diff --git a/shipping/src/main/java/com/instana/robotshop/shipping/Controller.java b/shipping/src/main/java/com/instana/robotshop/shipping/Controller.java
+--- a/shipping/src/main/java/com/instana/robotshop/shipping/Controller.java
++++ b/shipping/src/main/java/com/instana/robotshop/shipping/Controller.java
+@@ -1,137 +1,115 @@
+ package com.instana.robotshop.shipping;
+ 
+ import java.util.List;
+-import java.util.Arrays;
+-import java.util.ArrayList;
+-import java.util.Collections;
+-import org.slf4j.Logger;
+-import org.slf4j.LoggerFactory;
+-
+-import org.springframework.data.domain.Sort;
+-import org.springframework.beans.factory.annotation.Autowired;
+-import org.springframework.web.bind.annotation.GetMapping;
+-import org.springframework.web.bind.annotation.PostMapping;
+-import org.springframework.web.bind.annotation.PathVariable;
+-import org.springframework.web.bind.annotation.RequestBody;
+-import org.springframework.web.bind.annotation.RestController;
+-import org.springframework.web.server.ResponseStatusException;
+-import org.springframework.http.HttpStatus;
+-
+-@RestController
+-public class Controller {
+-    private static final Logger logger = LoggerFactory.getLogger(Controller.class);
+-
+-    private String CART_URL = String.format("http://%s/shipping/", getenv("CART_ENDPOINT", "cart"));
+-
+-    public static List bytesGlobal = Collections.synchronizedList(new ArrayList<byte[]>());
+-
+-    @Autowired
+-    private CityRepository cityrepo;
+-
+-    @Autowired
+-    private CodeRepository coderepo;
+-
+-    private String getenv(String key, String def) {
+-        String val = System.getenv(key);
+-        val = val == null ? def : val;
+-
+-        return val;
+-    }
+-
+-    @GetMapping(path = "/memory")
+-    public int memory() {
+-        byte[] bytes = new byte[1024 * 1024 * 25];
+-        Arrays.fill(bytes,(byte)8);
+-        bytesGlobal.add(bytes);
+-
+-        return bytesGlobal.size();
+-    }
+-
+-    @GetMapping(path = "/free")
+-    public int free() {
+-        bytesGlobal.clear();
+-
+-        return bytesGlobal.size();
+-    }
+-
+-    @GetMapping("/health")
+-    public String health() {
+-        return "OK";
+-    }
+-
+-    @GetMapping("/count")
+-    public String count() {
+-        long count = cityrepo.count();
+-
+-        return String.valueOf(count);
+-    }
+-
+-    @GetMapping("/codes")
+-    public Iterable<Code> codes() {
+-        logger.info("all codes");
+-
+-        Iterable<Code> codes = coderepo.findAll(Sort.by(Sort.Direction.ASC, "name"));
+-
+-        return codes;
+-    }
+-
+-    @GetMapping("/cities/{code}")
+-    public List<City> cities(@PathVariable String code) {
+-        logger.info("cities by code {}", code);
+-
+-        List<City> cities = cityrepo.findByCode(code);
+-
+-        return cities;
+-    }
+-
+-    @GetMapping("/match/{code}/{text}")
+-    public List<City> match(@PathVariable String code, @PathVariable String text) {
+-        logger.info("match code {} text {}", code, text);
+-
+-        if (text.length() < 3) {
+-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+-        }
+-
+-        List<City> cities = cityrepo.match(code, text);
+-        /*
+-         * This is a dirty hack to limit the result size
+-         * I'm sure there is a more spring boot way to do this
+-         * TODO - neater
+-         */
+-        if (cities.size() > 10) {
+-            cities = cities.subList(0, 9);
+-        }
+-
+-        return cities;
+-    }
+-
+-    @GetMapping("/calc/{id}")
+-    public Ship caclc(@PathVariable long id) {
+-        double homeLatitude = 51.164896;
+-        double homeLongitude = 7.068792;
+-
+-        logger.info("Calculation for {}", id);
+-
+-        City city = cityrepo.findById(id);
+-        if (city == null) {
+-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "city not found");
+-        }
+-
+-        Calculator calc = new Calculator(city);
+-        long distance = calc.getDistance(homeLatitude, homeLongitude);
+-        // avoid rounding
+-        double cost = Math.rint(distance * 5) / 100.0;
+-        Ship ship = new Ship(distance, cost);
+-        logger.info("shipping {}", ship);
+-
+-        return ship;
+-    }
+-
+-    // enforce content type
+-    @PostMapping(path = "/confirm/{id}", consumes = "application/json", produces = "application/json")
+-    public String confirm(@PathVariable String id, @RequestBody String body) {
+-        logger.info("confirm id: {}", id);
+-        logger.info("body {}", body);
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++
++import org.springframework.data.domain.Sort;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RestController;
++import org.springframework.web.server.ResponseStatusException;
++import org.springframework.http.HttpStatus;
++
++@RestController
++public class Controller {
++    private static final Logger logger = LoggerFactory.getLogger(Controller.class);
++
++    private String CART_URL = String.format("http://%s/shipping/", getenv("CART_ENDPOINT", "cart"));
++
++    @Autowired
++    private CityRepository cityrepo;
++
++    @Autowired
++    private CodeRepository coderepo;
++
++    private String getenv(String key, String def) {
++        String val = System.getenv(key);
++        val = val == null ? def : val;
++
++        return val;
++    }
++
++    @GetMapping("/health")
++    public String health() {
++        return "OK";
++    }
++
++    @GetMapping("/count")
++    public String count() {
++        long count = cityrepo.count();
++
++        return String.valueOf(count);
++    }
++
++    @GetMapping("/codes")
++    public Iterable<Code> codes() {
++        logger.info("all codes");
++
++        Iterable<Code> codes = coderepo.findAll(Sort.by(Sort.Direction.ASC, "name"));
++
++        return codes;
++    }
++
++    @GetMapping("/cities/{code}")
++    public List<City> cities(@PathVariable String code) {
++        logger.info("cities by code {}", code);
++
++        List<City> cities = cityrepo.findByCode(code);
++
++        return cities;
++    }
++
++    @GetMapping("/match/{code}/{text}")
++    public List<City> match(@PathVariable String code, @PathVariable String text) {
++        logger.info("match code {} text {}", code, text);
++
++        if (text.length() < 3) {
++            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
++        }
++
++        List<City> cities = cityrepo.match(code, text);
++        /*
++         * This is a dirty hack to limit the result size
++         * I'm sure there is a more spring boot way to do this
++         * TODO - neater
++         */
++        if (cities.size() > 10) {
++            cities = cities.subList(0, 9);
++        }
++
++        return cities;
++    }
++
++    @GetMapping("/calc/{id}")
++    public Ship caclc(@PathVariable long id) {
++        double homeLatitude = 51.164896;
++        double homeLongitude = 7.068792;
++
++        logger.info("Calculation for {}", id);
++
++        City city = cityrepo.findById(id).orElse(null);
++        if (city == null) {
++            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "city not found");
++        }
++
++        Calculator calc = new Calculator(city);
++        long distance = calc.getDistance(homeLatitude, homeLongitude);
++        // avoid rounding
++        double cost = Math.rint(distance * 5) / 100.0;
++        Ship ship = new Ship(distance, cost);
++        logger.info("shipping {}", ship);
++
++        return ship;
++    }
++
++    // enforce content type
++    @PostMapping(path = "/confirm/{id}", consumes = "application/json", produces = "application/json")
++    public String confirm(@PathVariable String id, @RequestBody String body) {
++        logger.info("confirm id: {}", id);
+ 
+         CartHelper helper = new CartHelper(CART_URL);
+         String cart = helper.addToCart(id, body);
+diff --git a/shipping/src/main/resources/application.properties b/shipping/src/main/resources/application.properties
+--- a/shipping/src/main/resources/application.properties
++++ b/shipping/src/main/resources/application.properties
+@@ -1,6 +1,3 @@
+-spring.jmx.enabled=true
+-
+-management.endpoint.info.enabled=true
+-management.endpoint.health.enabled=true
+-management.endpoint.metrics.enabled=true
+-management.endpoint.env.enabled=true
++spring.jpa.hibernate.ddl-auto=none
++spring.jpa.open-in-view=false
++spring.jmx.enabled=false
+diff --git a/shipping/src/test/java/com/instana/robotshop/shipping/CalculatorTest.java b/shipping/src/test/java/com/instana/robotshop/shipping/CalculatorTest.java
+new file mode 100644
+--- /dev/null
++++ b/shipping/src/test/java/com/instana/robotshop/shipping/CalculatorTest.java
+@@ -0,0 +1,16 @@
++package com.instana.robotshop.shipping;
++
++import org.junit.jupiter.api.Test;
++import static org.junit.jupiter.api.Assertions.assertEquals;
++
++class CalculatorTest {
++    @Test
++    void zeroDistance() {
++        assertEquals(0L, new Calculator(0, 0).getDistance(0, 0));
++    }
++
++    @Test
++    void oneDegreeAtEquator() {
++        assertEquals(111L, new Calculator(0, 0).getDistance(0, 1));
++    }
++}
+diff --git a/shipping/src/test/java/com/instana/robotshop/shipping/CartHelperTest.java b/shipping/src/test/java/com/instana/robotshop/shipping/CartHelperTest.java
+new file mode 100644
+--- /dev/null
++++ b/shipping/src/test/java/com/instana/robotshop/shipping/CartHelperTest.java
+@@ -0,0 +1,35 @@
++package com.instana.robotshop.shipping;
++
++import com.sun.net.httpserver.HttpServer;
++import org.junit.jupiter.api.Test;
++
++import java.net.InetSocketAddress;
++import java.nio.charset.StandardCharsets;
++import java.util.concurrent.atomic.AtomicReference;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++
++class CartHelperTest {
++    @Test
++    void forwardsShippingJsonToCart() throws Exception {
++        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
++        AtomicReference<String> received = new AtomicReference<>();
++        server.createContext("/shipping/example", exchange -> {
++            received.set(exchange.getRequestMethod() + ":" +
++                new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
++            byte[] result = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
++            exchange.sendResponseHeaders(200, result.length);
++            try (var output = exchange.getResponseBody()) {
++                output.write(result);
++            }
++        });
++        server.start();
++        try {
++            CartHelper helper = new CartHelper("http://127.0.0.1:" + server.getAddress().getPort() + "/shipping/");
++            assertEquals("{\"ok\":true}", helper.addToCart("example", "{\"cost\":5}"));
++            assertEquals("POST:{\"cost\":5}", received.get());
++        } finally {
++            server.stop(0);
++        }
++    }
++}
