@@ -98,7 +98,7 @@ bash scripts/validate.sh
 kubectl config current-context  # confirm LOCAL cluster
 kubectl get storageclass
 docker build -t roboshop-local/dispatch:1.0.0 services/dispatch
-# With kind: kind load docker-image roboshop-local/dispatch:1.0.0 --name <your-kind-cluster>
+# With kind: kind load docker-image roboshop-local/dispatch:1.0.0 --name YOUR_KIND_CLUSTER
 bash scripts/create-secrets.sh roboshop-dev
 kubectl apply -k k8s/argocd-manifests/roboshop-dev
 bash scripts/verify-workloads.sh roboshop-dev

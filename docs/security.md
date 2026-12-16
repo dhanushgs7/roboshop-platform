@@ -8,7 +8,7 @@
 - EKS creator/bastion admin access is intentionally privileged for bootstrap; restrict and remove it for real production, use namespace RBAC for routine administration.
 - State bucket encryption, public-access block, versioning and S3 native lockfile. Use restricted bucket/key-specific IAM; Terraform state may contain sensitive values.
 - Dedicated EBS CSI IRSA, encrypted EBS storage, immutable release digests, no default service-account token mounted on app pods.
-- MySQL, MongoDB, Redis and RabbitMQ have PVCs and single replicas. Readiness/liveness/startup probes, resource requests and limits are initial lab settings, not load-tested values. Dispatch is a worker without a verified health endpoint; Kubernetes restarts exited processes, but queue consumption must be tested.
+- MySQL, MongoDB, Redis and RabbitMQ have PVCs and single replicas. Readiness/liveness/startup probes, resource requests and limits are initial lab settings, not load-tested values. Dispatch is a worker with a readiness marker after connecting to its queue; queue consumption must still be tested.
 - Namespace-local ingress policies limit backend/data-tier access; frontend is the entry point. Default-deny ingress is enforced only with a compatible CNI. Internal traffic is not mTLS and egress is not restricted in this lab.
 
 ## Important upstream image limitations

@@ -13,11 +13,15 @@ while IFS= read -r img; do
   if [[ "$img" == roboshop-local/dispatch:1.0.0 ]]; then
     python3 -m unittest discover -s services/dispatch -p 'test_*.py'
     if ! docker build -t "$img" services/dispatch; then failed+=("$img"); continue; fi
+    docker image inspect "$img" --format '{{.Id}}'
+    if ! kind load docker-image "$img" --name "$cluster"; then failed+=("$img"); fi
   else
-    echo "Pulling $img"
-    if ! docker pull "$img"; then failed+=("$img"); continue; fi
+    # Pull directly using the node's CRI; avoids importing incomplete multi-platform
+    # image indexes from Docker's containerd image store.
+    echo "Pulling $img into each kind node"
+    while IFS= read -r node; do
+      if ! docker exec "$node" crictl pull "$img"; then failed+=("$img ($node)"); fi
+    done < <(kind get nodes --name "$cluster")
   fi
-  docker image inspect "$img" --format '{{json .RepoDigests}}'
-  if ! kind load docker-image "$img" --name "$cluster"; then failed+=("$img"); fi
 done < runtime-evidence/images.txt
 if (( ${#failed[@]} )); then printf 'Failed images: %s\n' "${failed[@]}" | tee runtime-evidence/failed-images.txt; exit 1; fi
