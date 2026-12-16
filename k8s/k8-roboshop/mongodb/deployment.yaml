@@ -1,8 +1,21 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongodb-data
+  labels:
+    project: roboshop
+    component: mongodb
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: mongodb
-  namespace: roboshop
   labels:
     project: roboshop
     tier: db
@@ -24,12 +37,52 @@ spec:
       containers:
       - name: mongodb
         image: joindevops/mongodb:4.0.0
+        securityContext:
+          allowPrivilegeEscalation: false
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 200m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
+        ports:
+        - name: service
+          containerPort: 27017
+        volumeMounts:
+        - name: data
+          mountPath: /data/db
+        readinessProbe:
+          tcpSocket:
+            port: 27017
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          tcpSocket:
+            port: 27017
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        startupProbe:
+          tcpSocket:
+            port: 27017
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 30
+      automountServiceAccountToken: false
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: mongodb-data
+  strategy:
+    type: Recreate
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: mongodb
-  namespace: roboshop
   labels:
     project: roboshop
     tier: db
@@ -40,6 +93,6 @@ spec:
     tier: db
     component: mongodb
   ports:
-    - protocol: TCP
-      port: 27017
-      targetPort: 27017
+  - protocol: TCP
+    port: 27017
+    targetPort: 27017

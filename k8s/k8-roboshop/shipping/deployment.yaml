@@ -1,8 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shipping
+data:
+  CART_ENDPOINT: cart:8080
+  DB_HOST: mysql
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: shipping
-  namespace: roboshop
   labels:
     project: roboshop
     tier: backend
@@ -23,20 +30,60 @@ spec:
     spec:
       containers:
       - name: shipping
-        image: joindevops/shipping:1.0
+        image: joindevops/shipping:4.0.0
         ports:
-        - containerPort: 8080
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          tcpSocket:
+            port: 8080
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        envFrom:
+        - configMapRef:
+            name: shipping
+        securityContext:
+          allowPrivilegeEscalation: false
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 200m
+            memory: 256Mi
+          limits:
+            cpu: '1'
+            memory: 1Gi
         env:
-        - name: MYSQL
-          value: "mysql:3306"
-        - name: MYSQL_ROOT_PASSWORD
-          value: "RoboShop@1"
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: mysql-credentials
+              key: username
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mysql-credentials
+              key: password
+      automountServiceAccountToken: false
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: shipping
-  namespace: roboshop
   labels:
     project: roboshop
     tier: backend
@@ -47,6 +94,6 @@ spec:
     tier: backend
     component: shipping
   ports:
-    - protocol: TCP
-      port: 8080
-      targetPort: 8080
+  - protocol: TCP
+    port: 8080
+    targetPort: 8080

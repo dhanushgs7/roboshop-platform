@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: roboshop
+  namespace: argocd
+spec:
+  description: RoboShop learning environments
+  sourceRepos:
+  - https://github.com/dhanushgs7/roboshop-platform.git
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: roboshop-dev
+  - server: https://kubernetes.default.svc
+    namespace: roboshop-sit
+  - server: https://kubernetes.default.svc
+    namespace: roboshop-uat
+  - server: https://kubernetes.default.svc
+    namespace: roboshop-prod
+  clusterResourceWhitelist:
+  - group: ''
+    kind: Namespace
+  namespaceResourceWhitelist:
+  - group: ''
+    kind: ConfigMap
+  - group: ''
+    kind: Service
+  - group: ''
+    kind: PersistentVolumeClaim
+  - group: apps
+    kind: Deployment
+  - group: networking.k8s.io
+    kind: NetworkPolicy

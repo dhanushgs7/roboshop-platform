@@ -1,0 +1,40 @@
+name: Terraform validation
+on:
+  push:
+    branches: [main]
+    paths: ['terraform/**', '.github/workflows/terraform-ci.yaml']
+  pull_request:
+    paths: ['terraform/**', '.github/workflows/terraform-ci.yaml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    name: Validate ${{ matrix.stack }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [00-vpc, 10-sg, 20-sg-rules, 21-cicd-tools, 30-eks, 40-bastion, 50-access-entries, 51-acm, 60-frontend-alb, 70-rds]
+    defaults:
+      run:
+        working-directory: terraform/roboshop-infra-eks-dev/${{ matrix.stack }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: 1.13.3
+          terraform_wrapper: false
+      - name: Check canonical Terraform formatting
+        run: terraform fmt -check -diff
+      - run: terraform init -backend=false -input=false -lockfile=readonly
+      - run: terraform validate -no-color
+      - name: Record verified provider dependency lock
+        run: cat .terraform.lock.hcl
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: terraform-lock-${{ matrix.stack }}
+          path: terraform/roboshop-infra-eks-dev/${{ matrix.stack }}/.terraform.lock.hcl
+          include-hidden-files: true

@@ -9,7 +9,7 @@ resource "aws_lb" "public_alb" {
 
   tags = merge(
     {
-        Name = "${local.common_name}-frontend-alb"
+      Name = "${local.common_name}-frontend-alb"
     },
     local.common_tags
   )
@@ -19,7 +19,7 @@ resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.public_alb.arn
   port              = "443"
   protocol          = "HTTPS"
-  ssl_policy        = "ELBSecurityPolicy-2016-08"
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
   certificate_arn   = local.certificate_arn
 
   default_action {
@@ -27,15 +27,15 @@ resource "aws_lb_listener" "https" {
 
     fixed_response {
       content_type = "text/html"
-      message_body = "<h1>Hi, I am from HTTPS Frontend ALB</h1>"
-      status_code  = "200"
+      message_body = "Not found"
+      status_code  = "404"
     }
   }
 }
 
 resource "aws_route53_record" "www" {
   zone_id = var.zone_id
-  name    = "*.${var.domain_name}"
+  name    = "${var.environment}.${var.domain_name}"
   type    = "A"
 
   alias {
@@ -47,21 +47,21 @@ resource "aws_route53_record" "www" {
 }
 
 resource "aws_lb_target_group" "frontend" {
-  name     = "${local.common_name}-frontend"
-  port     = 80
-  protocol = "HTTP"
-  vpc_id   = local.vpc_id
+  name                 = "${local.common_name}-frontend"
+  port                 = 80
+  protocol             = "HTTP"
+  vpc_id               = local.vpc_id
   deregistration_delay = 30
-  target_type = "ip"
+  target_type          = "ip"
 
   health_check {
-    healthy_threshold = 2
-    interval = 10
-    matcher = "200-299"
-    path = "/"
-    port = 80
-    protocol = "HTTP"
-    timeout = 5
+    healthy_threshold   = 2
+    interval            = 10
+    matcher             = "200-299"
+    path                = "/"
+    port                = 80
+    protocol            = "HTTP"
+    timeout             = 5
     unhealthy_threshold = 2
   }
 }
@@ -77,7 +77,21 @@ resource "aws_lb_listener_rule" "frontend" {
 
   condition {
     host_header {
-      values = ["dev.${var.domain_name}"]
+      values = ["${var.environment}.${var.domain_name}"]
+    }
+  }
+}
+
+resource "aws_lb_listener" "http" {
+  load_balancer_arn = aws_lb.public_alb.arn
+  port              = 80
+  protocol          = "HTTP"
+  default_action {
+    type = "redirect"
+    redirect {
+      port        = "443"
+      protocol    = "HTTPS"
+      status_code = "HTTP_301"
     }
   }
 }

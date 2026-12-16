@@ -1,57 +1,36 @@
 resource "aws_iam_role" "jenkins" {
-  name = "jenkins-eks-role"
+  count = var.enable_jenkins ? 1 : 0
+  name  = "${local.common_name}-jenkins"
   assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Principal = {
-        Service = "ec2.amazonaws.com"
-      }
-      Action = "sts:AssumeRole"
-    }]
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Principal = { Service = "ec2.amazonaws.com" }, Action = "sts:AssumeRole" }]
   })
 }
 
-resource "aws_iam_role_policy_attachment" "jenkins_worker" {
-  role       = aws_iam_role.jenkins.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
+resource "aws_iam_instance_profile" "jenkins" {
+  count = var.enable_jenkins ? 1 : 0
+  name  = "${local.common_name}-jenkins"
+  role  = aws_iam_role.jenkins[0].name
 }
 
-resource "aws_iam_role_policy_attachment" "jenkins_ecr" {
-  role       = aws_iam_role.jenkins.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+resource "aws_iam_role_policy_attachment" "jenkins_ssm" {
+  count      = var.enable_jenkins ? 1 : 0
+  role       = aws_iam_role.jenkins[0].name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
-resource "aws_iam_role_policy_attachment" "jenkins_s3" {
-  role       = aws_iam_role.jenkins.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess"
-}
-
-resource "aws_iam_role_policy_attachment" "jenkins_cloudwatch" {
-  role       = aws_iam_role.jenkins.name
-  policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
-}
-
-resource "aws_iam_role" "jenkins_agent" {
-  name = "jenkins-agent-eks-role"
-  assume_role_policy = jsonencode({
+resource "aws_iam_role_policy" "jenkins_ecr" {
+  count = var.enable_jenkins ? 1 : 0
+  name  = "ecr-release-push"
+  role  = aws_iam_role.jenkins[0].id
+  policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Principal = {
-        Service = "ec2.amazonaws.com"
-      }
-      Action = "sts:AssumeRole"
-    }]
+    Statement = [
+      { Effect = "Allow", Action = ["ecr:GetAuthorizationToken"], Resource = "*" },
+      { Effect = "Allow", Action = [
+        "ecr:BatchCheckLayerAvailability", "ecr:CompleteLayerUpload", "ecr:GetDownloadUrlForLayer",
+        "ecr:BatchGetImage", "ecr:InitiateLayerUpload", "ecr:PutImage", "ecr:UploadLayerPart", "ecr:DescribeImages"
+      ], Resource = [for repo in aws_ecr_repository.service : repo.arn] }
+    ]
   })
-}
-
-resource "aws_iam_role_policy_attachment" "jenkins_agent_worker" {
-  role       = aws_iam_role.jenkins_agent.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
-}
-
-resource "aws_iam_role_policy_attachment" "jenkins_agent_ecr" {
-  role       = aws_iam_role.jenkins_agent.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
 }

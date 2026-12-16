@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: roboshop-dev
+  namespace: argocd
+spec:
+  project: roboshop
+  source:
+    repoURL: https://github.com/dhanushgs7/roboshop-platform.git
+    targetRevision: main
+    path: k8s/argocd-manifests/roboshop-dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: roboshop-dev
+  syncPolicy:
+    syncOptions:
+    - CreateNamespace=true
+    automated:
+      prune: false
+      selfHeal: true

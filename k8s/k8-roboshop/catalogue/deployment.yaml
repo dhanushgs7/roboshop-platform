@@ -1,8 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalogue
+data:
+  MONGO: 'true'
+  MONGO_URL: mongodb://mongodb:27017/catalogue
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: catalogue
-  namespace: roboshop
   labels:
     project: roboshop
     tier: backend
@@ -23,18 +30,49 @@ spec:
     spec:
       containers:
       - name: catalogue
-        image: joindevops/catalogue:1.0
+        image: joindevops/catalogue:4.0.0
+        envFrom:
+        - configMapRef:
+            name: catalogue
+        securityContext:
+          allowPrivilegeEscalation: false
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
         ports:
-        - containerPort: 8080
-        env:
-        - name: MONGO
-          value: "mongodb:27017"
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          tcpSocket:
+            port: 8080
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+      automountServiceAccountToken: false
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: catalogue
-  namespace: roboshop
   labels:
     project: roboshop
     tier: backend
@@ -45,6 +83,6 @@ spec:
     tier: backend
     component: catalogue
   ports:
-    - protocol: TCP
-      port: 8080
-      targetPort: 8080
+  - protocol: TCP
+    port: 8080
+    targetPort: 8080
