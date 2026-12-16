@@ -2,7 +2,7 @@ resource "aws_iam_role" "jenkins" {
   count = var.enable_jenkins ? 1 : 0
   name  = "${local.common_name}-jenkins"
   assume_role_policy = jsonencode({
-    Version = "2012-10-17"
+    Version   = "2012-10-17"
     Statement = [{ Effect = "Allow", Principal = { Service = "ec2.amazonaws.com" }, Action = "sts:AssumeRole" }]
   })
 }

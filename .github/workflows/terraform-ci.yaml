@@ -27,8 +27,14 @@ jobs:
         with:
           terraform_version: 1.13.3
           terraform_wrapper: false
-      - name: Report formatting differences (non-blocking until legacy HCL is formatted)
+      - name: Check canonical Terraform formatting
         run: terraform fmt -check -diff
-        continue-on-error: true
       - run: terraform init -backend=false -input=false
       - run: terraform validate -no-color
+      - name: Record generated provider dependency lock
+        run: cat .terraform.lock.hcl
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: terraform-lock-${{ matrix.stack }}
+          path: terraform/roboshop-infra-eks-dev/${{ matrix.stack }}/.terraform.lock.hcl
+          include-hidden-files: true

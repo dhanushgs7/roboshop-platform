@@ -18,8 +18,8 @@ resource "aws_ecr_lifecycle_policy" "service" {
     rules = [{
       rulePriority = 1
       description  = "Expire untagged images after seven days; preserve tagged release history"
-      selection = { tagStatus = "untagged", countType = "sinceImagePushed", countUnit = "days", countNumber = 7 }
-      action = { type = "expire" }
+      selection    = { tagStatus = "untagged", countType = "sinceImagePushed", countUnit = "days", countNumber = 7 }
+      action       = { type = "expire" }
     }]
   })
 }
@@ -46,5 +46,5 @@ resource "aws_instance" "jenkins" {
     dnf install -y docker git java-21-amazon-corretto-headless python3
     systemctl enable --now docker
   EOF
-  tags = { Name = "${local.common_name}-jenkins", ManagedBy = "terraform" }
+  tags      = { Name = "${local.common_name}-jenkins", ManagedBy = "terraform" }
 }

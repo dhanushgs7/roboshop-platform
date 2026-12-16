@@ -4,17 +4,17 @@ module "db" {
 
   identifier = "${local.common_name}"
 
-  engine            = "mysql"
-  engine_version    = "8.0"
-  instance_class    = "db.t4g.micro"
-  allocated_storage = 20
-  storage_encrypted = true
-  publicly_accessible = false
+  engine                  = "mysql"
+  engine_version          = "8.0"
+  instance_class          = "db.t4g.micro"
+  allocated_storage       = 20
+  storage_encrypted       = true
+  publicly_accessible     = false
   backup_retention_period = 1
 
-  db_name  = "cities"
-  username = "roboshopadmin"
-  port     = "3306"
+  db_name                     = "cities"
+  username                    = "roboshopadmin"
+  port                        = "3306"
   manage_master_user_password = true
 
   vpc_security_group_ids = [local.mysql_sg_id]
@@ -26,7 +26,7 @@ module "db" {
 
   # DB subnet group
   create_db_subnet_group = false
-  db_subnet_group_name = local.database_subnet_group_name
+  db_subnet_group_name   = local.database_subnet_group_name
 
   # DB parameter group
   family = "mysql8.0"

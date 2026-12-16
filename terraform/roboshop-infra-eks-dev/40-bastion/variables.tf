@@ -1,17 +1,17 @@
 variable "project" {
-    default = "roboshop"
+  default = "roboshop"
 }
 
 variable "environment" {
-    default = "dev"
+  default = "dev"
 }
 
 variable "bastion_instance_type" {
-    default = "t3.micro"
+  default = "t3.micro"
 }
 
 variable "bastion_ami" {
-    default = null # Optional pinned Amazon Linux 2023 AMI
+  default = null # Optional pinned Amazon Linux 2023 AMI
 }
 
 variable "aws_region" {
