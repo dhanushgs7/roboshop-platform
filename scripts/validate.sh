@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 scripts/validate.py
 python3 -m unittest discover -s scripts -p 'test_*.py' -v
+python3 -m unittest discover -s services/dispatch -p 'test_*.py' -v
 for f in scripts/*.sh; do bash -n "$f"; done
 if command -v kubectl >/dev/null; then
   mkdir -p rendered

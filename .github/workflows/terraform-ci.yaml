@@ -27,6 +27,9 @@ jobs:
         with:
           terraform_version: 1.13.3
           terraform_wrapper: false
+      - name: Check local Terraform modules formatting
+        if: matrix.stack == '00-vpc'
+        run: terraform fmt -check -recursive -diff ../../modules
       - name: Check canonical Terraform formatting
         run: terraform fmt -check -diff
       - run: terraform init -backend=false -input=false -lockfile=readonly

@@ -8,7 +8,7 @@
 
 ## Project scope
 
-RoboShop demonstrates the platform side of an e-commerce microservice application: modular AWS provisioning, Kubernetes service discovery and storage, source testing and image scanning in Jenkins, immutable images in ECR, and declarative Argo CD deployment. The application images and catalogue source originate upstream; this repository is the infrastructure and delivery configuration, not the original application implementation.
+RoboShop demonstrates the platform side of an e-commerce microservice application: modular AWS provisioning, Kubernetes service discovery and storage, source testing and image scanning in Jenkins, immutable images in ECR, and declarative Argo CD deployment. Most application images and catalogue source originate upstream; this repository adds a small original Dispatch order consumer, infrastructure and delivery configuration. It is not the original implementation of the upstream application.
 
 **Status:** learning/development platform. Repository formatting, all ten Terraform validations, four Kubernetes overlay schema validations and the repository secret gate have run successfully (see evidence); live AWS provisioning, a successful Jenkins release, Argo CD synchronization, and an end-to-end checkout must be demonstrated before claiming a verified production deployment. See [evidence](docs/evidence/README.md) and [known limitations](docs/security.md). The local path requires neither AWS credentials nor a domain.
 
@@ -78,7 +78,7 @@ Jenkins does not need Kubernetes write access. Dev automatically reconciles afte
 | Layer | Tools |
 |---|---|
 | AWS | VPC, EC2, EKS, IAM, ECR, S3 state, SSM; optional ALB, ACM, Route 53, RDS |
-| Infrastructure | Terraform, pinned trainer VPC/SG modules, EKS module, remote state locking |
+| Infrastructure | Terraform, locally hardened trainer-style VPC/SG modules, pinned EKS module, remote state locking |
 | Application | Frontend, Catalogue, User, Cart, Shipping, Payment, Dispatch, MongoDB, MySQL, Redis, RabbitMQ |
 | Kubernetes | Deployments, ClusterIP Services, ConfigMaps, externally created Secrets, PVCs, NetworkPolicies, Kustomize |
 | Delivery | GitHub Actions validation, Jenkins, Docker, Trivy, Argo CD |
@@ -97,6 +97,8 @@ bash scripts/validate.sh
 
 kubectl config current-context  # confirm LOCAL cluster
 kubectl get storageclass
+docker build -t roboshop-local/dispatch:1.0.0 services/dispatch
+# With kind: kind load docker-image roboshop-local/dispatch:1.0.0 --name <your-kind-cluster>
 bash scripts/create-secrets.sh roboshop-dev
 kubectl apply -k k8s/argocd-manifests/roboshop-dev
 bash scripts/verify-workloads.sh roboshop-dev
@@ -135,6 +137,6 @@ The stacks are independent root modules linked by SSM parameters. Apply in depen
 
 ## Credits and contribution
 
-The infrastructure layout and application manifests are adapted from the [DAWS-90s RoboShop training repositories](https://github.com/daws-90s/k8-roboshop), with pinned [VPC](https://github.com/daws-90s/terraform-aws-vpc) and [security group](https://github.com/daws-90s/terraform-aws-sg) modules and the [Catalogue service](https://github.com/daws-90s/catalogue). RoboShop derives from [Instana Robot Shop](https://github.com/instana/robot-shop). The AWS Load Balancer Controller policy is from its [v2.13.4 release](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v2.13.4/docs/install/iam_policy.json).
+The infrastructure layout and application manifests are adapted from the [DAWS-90s RoboShop training repositories](https://github.com/daws-90s/k8-roboshop), with the topology of the pinned trainer [VPC](https://github.com/daws-90s/terraform-aws-vpc) and [security group](https://github.com/daws-90s/terraform-aws-sg) modules and the [Catalogue service](https://github.com/daws-90s/catalogue). RoboShop derives from [Instana Robot Shop](https://github.com/instana/robot-shop). The AWS Load Balancer Controller policy is from its [v2.13.4 release](https://github.com/kubernetes-sigs/aws-load-balancer-controller/blob/v2.13.4/docs/install/iam_policy.json).
 
 This portfolio repository focuses on orchestration, infrastructure, delivery and documentation; it does not claim original authorship of third-party services or trainer modules. Refer to upstream licensing and terms for reuse. Review the commit history for the exact platform changes.

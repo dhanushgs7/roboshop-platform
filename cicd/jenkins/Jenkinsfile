@@ -33,14 +33,14 @@ pipeline {
                     if (params.PUBLISH_GITOPS_BRANCH && !params.PUBLISH_IMAGE) {
                         error('Publishing a GitOps release requires PUBLISH_IMAGE.')
                     }
-                    if (params.MODE == 'build' && params.SERVICE != 'catalogue') {
-                        error('Catalogue is the verified source build. Add and validate a service-specific test/build before enabling another service.')
+                    if (params.MODE == 'build' && !['catalogue', 'dispatch'].contains(params.SERVICE)) {
+                        error('Source build is implemented for Catalogue and Dispatch only. Use import for other upstream services.')
                     }
                 }
             }
         }
-        stage('Checkout and test source') {
-            when { expression { params.MODE == 'build' } }
+        stage('Checkout and test Catalogue source') {
+            when { expression { params.MODE == 'build' && params.SERVICE == 'catalogue' } }
             steps {
                 sh '''
                     set -eu
@@ -62,11 +62,19 @@ pipeline {
                 '''
             }
         }
+        stage('Test Dispatch source') {
+            when { expression { params.MODE == 'build' && params.SERVICE == 'dispatch' } }
+            steps {
+                sh 'python3 -m unittest discover -s services/dispatch -p "test_*.py" -v'
+            }
+        }
         stage('Build or import image') {
             steps {
                 sh '''
                     set -eu
-                    if [ "$MODE" = build ]; then
+                    if [ "$MODE" = build ] && [ "$SERVICE" = dispatch ]; then
+                      docker build --pull -t "$CI_IMAGE" services/dispatch
+                    elif [ "$MODE" = build ]; then
                       docker build --pull -f cicd/jenkins/catalogue.Dockerfile -t "$CI_IMAGE" source
                     else
                       UPSTREAM_IMAGE="$(python3 scripts/resolve-import-image.py --service "$SERVICE" --digest "$UPSTREAM_DIGEST" --publish "$PUBLISH_IMAGE")"

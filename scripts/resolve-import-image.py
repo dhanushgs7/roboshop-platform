@@ -8,6 +8,7 @@ def resolve(service,digest="",publish=False):
     if service not in SERVICES: raise ValueError("Unknown service")
     dep=next(x for x in yaml.safe_load_all((BASE/service/"deployment.yaml").read_text()) if x["kind"]=="Deployment")
     image=dep["spec"]["template"]["spec"]["containers"][0]["image"]
+    if image.startswith("roboshop-local/"): raise ValueError("Local service: use build mode, not import")
     if digest and not re.fullmatch(r"sha256:[0-9a-f]{64}",digest): raise ValueError("Expected sha256 digest")
     if publish and not digest and "@" not in image: raise ValueError("Publishing an import requires a verified immutable digest")
     if digest:
