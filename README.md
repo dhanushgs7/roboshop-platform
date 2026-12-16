@@ -85,7 +85,7 @@ Jenkins does not need Kubernetes write access. Dev automatically reconciles afte
 
 ## Quick start: no cloud or domain required
 
-Use WSL/Linux, Docker Desktop and an existing local Kubernetes cluster (e.g. kind or Docker Desktop Kubernetes), `kubectl`, Python 3 and Bash. Ensure a default dynamic StorageClass, sufficient memory and an enforcing CNI if you want to test NetworkPolicies.
+Use WSL/Linux, Docker Engine (or Docker Desktop), **kind**, `kubectl`, Python 3 and Bash. Reserve sufficient memory/CPU for 11 workloads. The default kind CNI does not enforce NetworkPolicies; use an appropriate CNI to test policy enforcement.
 
 ```bash
 git clone https://github.com/dhanushgs7/roboshop-platform.git
@@ -95,30 +95,31 @@ source .venv/bin/activate
 pip install -r requirements-dev.txt
 bash scripts/validate.sh
 
-kubectl config current-context  # confirm LOCAL cluster
+kind create cluster --name roboshop-local
+kubectl config current-context  # should be kind-roboshop-local
 kubectl get storageclass
-docker build -t roboshop-local/dispatch:1.0.0 services/dispatch
-# With kind: kind load docker-image roboshop-local/dispatch:1.0.0 --name YOUR_KIND_CLUSTER
+bash scripts/preload-kind-images.sh roboshop-local
 bash scripts/create-secrets.sh roboshop-dev
 kubectl apply -k k8s/argocd-manifests/roboshop-dev
 bash scripts/verify-workloads.sh roboshop-dev
 kubectl -n roboshop-dev port-forward svc/frontend 8080:80
 ```
 
-Open **http://localhost:8080**. The credential script prompts for credentials; confirm the shipping/dispatch image credential contracts and inspect the [compatibility limitations](docs/security.md) before expecting a complete purchase flow. Imported images are learning images, not proven secure images. A passing manifest check is not a passing application test.
+Open **http://localhost:8080**. The credential script prompts for credentials; confirm the Shipping/Payment image credential contracts and inspect the [compatibility limitations](docs/security.md) before expecting a complete purchase flow. Imported images are learning images, not proven secure images. A passing manifest check is not a passing application test.
 
 Do not run the direct local apply and Argo CD as competing deployment owners. To demonstrate GitOps instead, follow the [deployment guide](docs/deployment-guide.md).
 
 ## Repository layout
 
 ```text
-.github/workflows/                Terraform, Kubernetes and security checks
-cicd/jenkins/                     Jenkins pipeline and catalogue build Dockerfile
+.github/workflows/                Terraform, Kubernetes, runtime, Jenkins and security checks
+cicd/jenkins/                     Jenkins pipeline, build Dockerfile and smoke controller
 k8s/k8-roboshop/                  Shared 11-workload Kustomize base
 k8s/argocd-manifests/             Dev, SIT, UAT, Prod overlays
 k8s/argocd/                       AppProject and four Argo CD Applications
 k8s/eks-storageclass.yaml          Optional EKS encrypted gp3 storage class
 terraform/roboshop-infra-eks-dev/  Independently initialized AWS stacks
+services/dispatch/                Original order worker, Dockerfile and tests
 scripts/                          Validation, state bootstrap, secrets, promotion and checks
 docs/                             Architecture, deployment, security, troubleshooting and evidence
 ```
@@ -132,6 +133,7 @@ The stacks are independent root modules linked by SSM parameters. Apply in depen
 - [GitHub Actions](https://github.com/dhanushgs7/roboshop-platform/actions): actual run status, not assumed success.
 - `bash scripts/validate.sh`: offline contracts and promotion tests; render/validate when CLI tools are available.
 - `bash scripts/verify-workloads.sh roboshop-dev`: rollout status and frontend/catalogue HTTP smoke test on a running deployment.
+- [Disposable kind/Argo CD runtime check](https://github.com/dhanushgs7/roboshop-platform/actions/workflows/runtime-ci.yaml) and [actual Jenkins smoke check](https://github.com/dhanushgs7/roboshop-platform/actions/workflows/jenkins-smoke.yaml): no AWS resources are provisioned.
 - [Jenkins setup and release procedure](cicd/jenkins/README.md).
 - [Evidence checklist](docs/evidence/README.md): capture genuine output; no screenshots are included unless collected during a real run.
 

@@ -27,8 +27,18 @@ jobs:
           tmp="$(mktemp -d)"
           report="$(mktemp)"
           trap 'rm -rf "$tmp" "$report"' EXIT
-          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$tmp/test-key.pem" 2>/dev/null
-          trivy fs --scanners secret --exit-code 0 --format json --output "$report" "$tmp"
+          # Generate a traditional RSA fixture in a text file; some default secret
+          # patterns do not detect PKCS#8 PEM or ignore *.pem by filename.
+          openssl genrsa -traditional -out "$tmp/private-key.txt" 2048 2>/dev/null
+          # Also exercise a synthetic token format, never a real credential.
+          python3 - "$tmp/token.txt" <<'PYTOKEN'
+          import secrets,string,sys
+          with open(sys.argv[1], 'w') as f:
+              f.write('github_token=\'ghp_'+''.join(secrets.choice(string.ascii_letters+string.digits) for _ in range(36))+'\'\n')
+          PYTOKEN
+          code=0
+          trivy fs --scanners secret --exit-code 1 --format json --output "$report" "$tmp" || code=$?
+          test "$code" -eq 1
           python3 - "$report" <<'PYCONTROL'
           import json,sys
           count=sum(len(r.get('Secrets') or []) for r in json.load(open(sys.argv[1])).get('Results',[]))
