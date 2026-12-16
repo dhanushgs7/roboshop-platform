@@ -10,7 +10,7 @@
 
 RoboShop demonstrates the platform side of an e-commerce microservice application: modular AWS provisioning, Kubernetes service discovery and storage, source testing and image scanning in Jenkins, immutable images in ECR, and declarative Argo CD deployment. The application images and catalogue source originate upstream; this repository is the infrastructure and delivery configuration, not the original application implementation.
 
-**Status:** learning/development platform. Repository checks are automated; live AWS provisioning, a successful Jenkins release, Argo CD synchronization, and an end-to-end checkout must be demonstrated before claiming a verified production deployment. See [evidence](docs/evidence/README.md) and [known limitations](docs/security.md). The local path requires neither AWS credentials nor a domain.
+**Status:** learning/development platform. Repository formatting, all ten Terraform validations, four Kubernetes overlay schema validations and the repository secret gate have run successfully (see evidence); live AWS provisioning, a successful Jenkins release, Argo CD synchronization, and an end-to-end checkout must be demonstrated before claiming a verified production deployment. See [evidence](docs/evidence/README.md) and [known limitations](docs/security.md). The local path requires neither AWS credentials nor a domain.
 
 ## Architecture
 

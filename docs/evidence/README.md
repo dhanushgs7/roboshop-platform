@@ -1,13 +1,13 @@
 # Verification evidence (capture from real executions)
 
-This directory intentionally contains no fabricated screenshots or deployment assertions. Add redacted evidence only after actually running a check. Link the matching commit/run IDs and date.
+This directory records actual checks, with no fabricated screenshots or deployment assertions. Add redacted runtime evidence only after running a check. Link the matching commit/run IDs and date.
 
 | Evidence | Capture | Status |
 |---|---|---|
-| Terraform | successful validation jobs for all ten stacks, reviewed plan if AWS used | Pending live CI |
-| Kubernetes | rendered overlays, schema output, eleven workload statuses | Offline contract checks; rendered/runtime proof pending |
+| Terraform | formatting, backend-disabled init and validate for all ten stacks | [10/10 jobs passed (16 Dec 2026)](https://github.com/dhanushgs7/roboshop-platform/actions/runs/49777193336) |
+| Kubernetes | offline contract checks, Kustomize rendering and schemas for four overlays | [Passed (16 Dec 2026)](https://github.com/dhanushgs7/roboshop-platform/actions/runs/49777193391); running workload proof pending |
 | Jenkins | source commit, JUnit, build logs, image ID | Pending actual Jenkins execution |
-| Security | Trivy report; review findings | Pending scanner execution |
+| Security | Trivy secret gate and non-blocking IaC findings artifact | [Workflow passed (16 Dec 2026)](https://github.com/dhanushgs7/roboshop-platform/actions/runs/49777193525); IaC findings require review, image scan pending |
 | ECR | repository + immutable image digest | Pending explicit publish |
 | GitOps | release PR, Argo CD Synced/Healthy commit and history | Pending runtime |
 | App | frontend, seeded catalogue, cart, test checkout and queue/dispatch | Pending runtime |
@@ -15,3 +15,5 @@ This directory intentionally contains no fabricated screenshots or deployment as
 | Cleanup | deletion results and no unintended cloud resources | Pending any intended deployment |
 
 An offline check does not establish AWS, Docker, Jenkins or Kubernetes runtime health. Do not claim a production-ready system or successful deployment without actual supporting evidence.
+
+These runs correspond to commit `a8ab5c98` on the portfolio-readiness PR branch. Subsequent revisions should be assessed using their own checks. Provider locks were captured from actual CI Terraform init output and added to Git.

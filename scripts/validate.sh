@@ -16,7 +16,7 @@ else
 fi
 if command -v terraform >/dev/null; then
   for stack in terraform/roboshop-infra-eks-dev/*; do
-    terraform -chdir="$stack" init -backend=false -input=false
+    terraform -chdir="$stack" init -backend=false -input=false -lockfile=readonly
     terraform -chdir="$stack" validate
   done
 else
