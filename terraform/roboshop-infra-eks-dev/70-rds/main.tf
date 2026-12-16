@@ -2,7 +2,7 @@ module "db" {
   source  = "terraform-aws-modules/rds/aws"
   version = "6.13.1"
 
-  identifier = "${local.common_name}"
+  identifier = local.common_name
 
   engine                  = "mysql"
   engine_version          = "8.0"
