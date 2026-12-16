@@ -66,6 +66,8 @@ pipeline {
                     # upgrade the MongoDB driver and archive the exact applied patch.
                     git -C source apply --check "$WORKSPACE/cicd/jenkins/catalogue-security.patch"
                     git -C source apply "$WORKSPACE/cicd/jenkins/catalogue-security.patch"
+                    python3 scripts/harden-catalogue.py source/package.json
+                    git -C source diff -- package.json > release/catalogue-package.patch
                     cp cicd/jenkins/catalogue-security.patch release/catalogue-security.patch
                     # Upstream currently has package.json but no committed package-lock.json.
                     # npm install is therefore intentional; preserve its resolved lock as evidence.
